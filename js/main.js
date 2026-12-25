@@ -353,7 +353,8 @@
     G.enemiesOff = snap.enemies === false; G.voiceGlobal = !!snap.vg; G.keepInv = !!snap.ki;
     resetWorld(snap.seed);
     G.state.removed = new Set(snap.removed || []);
-    G.rivLoad(snap.builds);
+    // chi ospita ha una versione senza fiumi: niente fiumi nemmeno per chi entra, così il terreno è uguale
+    if (G.state.removed.has('riv:1')) G.rivLoad(snap.builds); else { G.rivOff = new Set(); G.rivNone = true; }
     G.state.killed = new Set(snap.killed || []);
     G.state.chests = snap.chests || {};
     G.Player.resetProgress(); G.Skills.load(null); G.Player.stamina = undefined; if (G.Mount) G.Mount.load(G.Player, null); G.Player.picked = {};

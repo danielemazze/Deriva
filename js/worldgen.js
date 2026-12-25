@@ -13,7 +13,7 @@
     G.nC = G.makeNoise(seed + 202);
     G.nD = G.makeNoise(seed + 303);
     G.hCache = new Map();
-    VOLC.clear(); LAKES.clear(); CASTLES.clear(); RIV.clear(); G.rivOff = new Set();
+    VOLC.clear(); LAKES.clear(); CASTLES.clear(); RIV.clear(); G.rivOff = new Set(); G.rivNone = false;
   };
 
   function fbm(n, x, z, oct) {
@@ -212,7 +212,7 @@
     return c;
   }
   G.riversNear = function (x, z, rad) {
-    const out = [];
+    const out = []; if (G.rivNone) return out;
     for (let cz = rcell(z - rad); cz <= rcell(z + rad); cz++) for (let cx = rcell(x - rad); cx <= rcell(x + rad); cx++) for (const r of riverCell(cx, cz).list) {
       if (r.x1 < x - rad || r.x0 > x + rad || r.z1 < z - rad || r.z0 > z + rad || (G.rivOff && G.rivOff.has(r.id))) continue;
       out.push(r);
@@ -348,6 +348,7 @@
   const _ri = { e: 0, w: 0, L: 0, d: 0, dist: 0, f: 0, R: null, tx: 0, tz: 0 };
   // punto più vicino del fiume: e = distanza dalla riva (negativa = dentro l'acqua)
   G.riverAt = function (x, z) {
+    if (G.rivNone) return null;
     const c = RIV.get(rcell(x) * 73856 + rcell(z)) || riverCell(rcell(x), rcell(z));
     if (!c.b.size) return null;
     const l = c.b.get(bkey(Math.floor(x / RB), Math.floor(z / RB))); if (!l) return null;

@@ -1,0 +1,15 @@
+{
+ "v": "1.23", "name": "Erba e cascate", "exe": "1.21.1", "date": "25 dicembre 2026",
+ "sum": "Il prato filo per filo, i fiumi con le cascate e una luce tutta nuova.",
+ "items": [
+  "Il prato è fatto di fili veri: base scura, terra scura sotto e verdi che cambiano a chiazze e da filo a filo. In mezzo ci sono i fiori.",
+  "Il vento passa sull’erba a raffiche e l’erba si piega dove cammini.",
+  "Fiumi: nascono in alto e scendono al mare a gradini, con cascate alte fino a 11 metri. A mani vuote si beve, la ciotola dà acqua già potabile, la corrente trascina.",
+  "Nei mondi già iniziati villaggi, castelli e tesori restano dov’erano, e i fiumi che passerebbero sulle tue costruzioni non nascono.",
+  "Raggi di luce tra gli alberi, bagliore su sole, fuochi e finestre, ombre delle nuvole sul terreno, roccia e terra con più rilievo.",
+  "Nebbia e gocce sotto le cascate, scintille e fumo dai fuochi, fumo dei cannoni, soffioni portati dal vento.",
+  "Luce volumetrica e bagliore si possono spegnere in Impostazioni, Grafica."
+ ],
+ "hero": "foto/hero_1.23.jpg",
+ "foto": ["foto/prato_123.jpg", "foto/fiume_123.jpg", "foto/cascata_123.jpg"]
+}

@@ -35,6 +35,22 @@ montagne con la neve. Il nome del bioma è accanto all'orologio.
 Nota: i biomi cambiano la forma del mondo, quindi un mondo creato con la
 versione precedente avrà isole diverse da come le ricordavi.
 
+NOVITÀ DELLA 1.23 «Erba e cascate»
+- Prato nuovo: ogni filo d'erba è vero, con la base scura e la terra
+  scura sotto; i verdi cambiano da filo a filo. Il vento lo muove a
+  raffiche e l'erba si piega dove passi.
+- Fiumi: nascono in alto e scendono al mare con cascate alte fino a
+  11 metri. A mani vuote si beve; la ciotola dà acqua già potabile.
+  La corrente trascina. Nei fiumi non si naviga e non si pesca.
+- Mondi già iniziati: villaggi, castelli e tesori restano dov'erano; i
+  fiumi che passerebbero sulle tue costruzioni non nascono.
+- Raggi di luce tra gli alberi, bagliore su sole, fuochi e finestre,
+  ombre delle nuvole, roccia e terra con più rilievo.
+- Nebbia sotto le cascate, scintille e fumo dai fuochi, fumo dei cannoni.
+- Se il gioco va a scatti: Impostazioni > Grafica, spegni Luce
+  volumetrica e Bagliore, oppure scegli una qualità più bassa.
+- In partita con amici serve la stessa versione per tutti.
+
 NOVITÀ DELLA 1.22.3 «Il logo di Deriva»
 - Nuovo logo: DERIVA tutto maiuscolo, con la giungla sopra e il mare
   sotto; dentro le lettere villaggio, castello, galeone e pesci.

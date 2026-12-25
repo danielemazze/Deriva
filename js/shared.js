@@ -151,7 +151,7 @@
     const want = d > (stop || 0.3) ? sp : 0;
     a.speed += (want - a.speed) * Math.min(1, dt * 5); a.state = want ? 'walk' : 'idle'; a.target = null; a.timer = 1;
     if (a.speed > 0.01) {
-      const nx = a.x + Math.sin(a.yaw) * a.speed * dt, nz = a.z + Math.cos(a.yaw) * a.speed * dt, nh = G.heightAt(nx, nz);
+      const nx = a.x + Math.sin(a.yaw) * a.speed * dt, nz = a.z + Math.cos(a.yaw) * a.speed * dt, nh = wet(a.x, a.z, -1.2) ? G.dryHeight(nx, nz) : G.heightAt(nx, nz);
       if (nh > 1.0 && (!wet(nx, nz, -1.2) || wet(a.x, a.z, -1.2)) && !(blocks && blocks(nx, nh + 0.3, nz))) { a.x = nx; a.z = nz; } else a.speed = 0;
     }
     return d;
@@ -259,7 +259,7 @@
     a.speed += (want - a.speed) * Math.min(1, dt * 5);
     if (a.speed > 0.01) {
       const nx = a.x + Math.sin(a.yaw) * a.speed * dt, nz = a.z + Math.cos(a.yaw) * a.speed * dt;
-      const nh = G.heightAt(nx, nz);
+      const nh = wet(a.x, a.z, -0.8) ? G.dryHeight(nx, nz) : G.heightAt(nx, nz);
       const ok = okAt(def, nh) && (def.sea || def.amph || !wet(nx, nz, -0.8) || wet(a.x, a.z, -0.8)); // gli animali di terra non entrano nei fiumi
       if (ok && (def.sea || !(blocks && blocks(nx, nh + 0.3, nz)))) { a.x = nx; a.z = nz; }
       else if (!a.prey) { a.yaw += Math.PI * (0.5 + Math.random() * 0.5); a.target = null; a.state = 'idle'; }

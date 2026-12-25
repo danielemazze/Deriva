@@ -82,12 +82,14 @@ G.PRESETS = {
   alta: { label: 'Alta', pixel: 1.0, shadows: 2048, godrays: true, view: 5, grass: 1.0, texSize: 1024, waterSeg: 280, fx: true, ao: true },
   ultra: { label: 'Ultra', pixel: 1.25, shadows: 4096, godrays: true, view: 6, grass: 1.4, texSize: 1024, waterSeg: 340, fx: true, ao: true },
 };
-G.VERSION = '1.22.3';
+G.VERSION = '1.23';
 // novità mostrate nella pagina principale (cambiano a ogni aggiornamento)
-G.NEWS = { v: '1.22.3', t: 'Il logo di Deriva', d: '7 novembre 2026', items: [
-  ['stella', 'Nuovo logo: DERIVA tutto maiuscolo, con la giungla sopra e il mare sotto'],
-  ['casa', 'Dentro le lettere: villaggio, castello, galeone e pesci'],
-  ['occhio', 'Il logo è grande al centro della schermata principale e sul sito'],
+G.NEWS = { v: '1.23', t: 'Erba e cascate', d: '25 dicembre 2026', items: [
+  ['fiore', 'Prato nuovo, filo per filo: tanti verdi diversi, il vento che lo muove, l’erba che si piega dove passi'],
+  ['goccia', 'Fiumi con cascate: si beve, la corrente trascina'],
+  ['luce', 'Raggi di luce tra gli alberi e bagliore su sole, fuochi e finestre'],
+  ['scintilla', 'Nebbia sotto le cascate, scintille dai fuochi, fumo dei cannoni'],
+  ['occhio', 'Luce volumetrica e bagliore si spengono in Impostazioni, Grafica'],
 ] };
 /* versione web (anche per telefono): stesso gioco, pubblicato su GitHub Pages */
 G.WEB_URL = 'danielemazze.github.io/Deriva';
