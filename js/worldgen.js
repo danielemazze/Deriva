@@ -13,7 +13,7 @@
     G.nC = G.makeNoise(seed + 202);
     G.nD = G.makeNoise(seed + 303);
     G.hCache = new Map();
-    VOLC.clear(); LAKES.clear(); CASTLES.clear();
+    VOLC.clear(); LAKES.clear(); CASTLES.clear(); RIV.clear(); G.rivOff = new Set();
   };
 
   function fbm(n, x, z, oct) {
@@ -151,7 +151,7 @@
   };
   G.castleSites = function (x0, z0, size) { const out = []; for (let cz = Math.floor(z0 / CC); cz <= Math.floor((z0 + size) / CC); cz++) for (let cx = Math.floor(x0 / CC); cx <= Math.floor((x0 + size) / CC); cx++) { const C = castleSite(cx, cz); if (C && C.x >= x0 && C.x < x0 + size && C.z >= z0 && C.z < z0 + size) out.push(C); } return out; };
   // livello dell'acqua dolce nel punto (null se fuori dai laghi)
-  G.lakeLevelAt = function (x, z) { const n = G.lakeNear(x, z); if (!n || n.d > n.L.R * 1.12) return null; return n.L.level; };
+  G.lakeLevelAt = function (x, z) { const n = G.lakeNear(x, z); if (!n || n.d > n.L.R * 1.12) return G._noRiv ? null : G.riverLevelAt(x, z); return n.L.level; };
   const _cl = { t: 0, w: 0, mt: 0 };
   G.climate = function (x, z, out) {
     out = out || _cl;
@@ -194,8 +194,200 @@
       const oa = Math.atan2(z - L.z, x - L.x), da = Math.abs(G.angleDiff ? G.angleDiff(oa, L.out) : 0);
       if (t > 0.85 && t < 1.6 && da < 0.12) h = Math.min(h, L.level - 0.5 + (t - 0.85) * 2);
     }
-    return h;
+    return G._noRiv ? h : carveRiver(x, z, h);
   };
+  // terreno com'era prima dei fiumi (villaggi, castelli e luoghi si scelgono su questo: restano dov'erano)
+  G.dryHeight = function (x, z) { const o = G._noRiv; G._noRiv = true; const h = G.heightAt(x, z); G._noRiv = o; return h; };
+
+  /* ---------- fiumi: nascono in alto (o da un laghetto), scendono a gradini con cascate fino al mare ----------
+     Celle di 640 m centrate sull'origine; ogni fiume resta dentro la sua cella, quindi per sapere se un punto
+     è bagnato basta guardare una cella sola. Tutto deterministico: uguale per tutti i giocatori. */
+  const RC = 640, RH = 320, RB = 16, RDS = 2.5, REDGE = 34, RIV = new Map();
+  const rcell = (v) => Math.floor((v + RH) / RC);
+  function riverCell(cx, cz) {
+    const k = cx * 73856 + cz; let c = RIV.get(k); if (c) return c;
+    c = { list: [], b: new Map() }; RIV.set(k, c);
+    const o = G._noRiv; G._noRiv = true;
+    try { makeRivers(c, cx, cz); } finally { G._noRiv = o; }
+    return c;
+  }
+  G.riversNear = function (x, z, rad) {
+    const out = [];
+    for (let cz = rcell(z - rad); cz <= rcell(z + rad); cz++) for (let cx = rcell(x - rad); cx <= rcell(x + rad); cx++) for (const r of riverCell(cx, cz).list) {
+      if (r.x1 < x - rad || r.x0 > x + rad || r.z1 < z - rad || r.z0 > z + rad || (G.rivOff && G.rivOff.has(r.id))) continue;
+      out.push(r);
+    }
+    return out;
+  };
+  G.riverReady = (x, z) => RIV.has(rcell(x) * 73856 + rcell(z));
+  // zone dove un fiume non può passare
+  function riverBlocks(cx, cz, x0, z0) {
+    const out = [], mx = x0 + RC / 2, mz = z0 + RC / 2;
+    if (Math.hypot(mx, mz) < 500) out.push([4, 6, 30]);
+    if (G.POI) for (const p of G.POI.near(mx, mz, RC * 0.75 + 160)) { const r = { village: 76, castello: 158, faro: 30, covo: 34, rovina: 30, miniera: 50, grotta: 64, accampamento: 30 }[p.type]; if (r) out.push([p.x, p.z, r]); }
+    for (const v of G.volcanoes(mx, mz, RC)) out.push([v.x, v.z, v.R + 20]);
+    return out;
+  }
+  function makeRivers(c, cx, cz) {
+    const x0 = cx * RC - RH, z0 = cz * RC - RH, home = cx === 0 && cz === 0;
+    const r = G.mulberry32(hashI(cx, cz, (G.seed | 0) + 5501));
+    // c'è abbastanza terra?
+    let land = 0; for (let i = 0; i < 36; i++) if (G.landMass(x0 + ((i % 6) + 0.5) * RC / 6, z0 + ((i / 6 | 0) + 0.5) * RC / 6) > 0.22) land++;
+    if (land < 2 && !home) return;
+    const blocks = riverBlocks(cx, cz, x0, z0), lakes = G.lakes(x0 + RC / 2, z0 + RC / 2, RC).filter((L) => L.x > x0 + 70 && L.x < x0 + RC - 70 && L.z > z0 + 70 && L.z < z0 + RC - 70);
+    const blocked = (x, z, skip) => { for (const b of blocks) if ((x - b[0]) * (x - b[0]) + (z - b[1]) * (z - b[1]) < b[2] * b[2]) return true; for (const L of G.lakes(x, z, 60)) if (L !== skip && Math.hypot(x - L.x, z - L.z) < L.R * 1.6 + 8) return true; return false; };
+    const src = [];
+    if (home) { let best = null; for (let i = 0; i < 160; i++) { const a = r() * 6.2832, d = 38 + r() * 42, x = 4 + Math.cos(a) * d, z = 6 + Math.sin(a) * d, h = G.heightAt(x, z); if (h < 5 || blocked(x, z)) continue; const sc = h - Math.abs(d - 52) * 0.05; if (!best || sc > best.sc) best = { x, z, sc, id: 'rv:h', min: 40 }; } if (best) src.push(best); }
+    for (const L of lakes) { const a = L.out; if (blocked(L.x, L.z, L)) continue; src.push({ x: L.x + Math.cos(a) * L.R * 1.02, z: L.z + Math.sin(a) * L.R * 1.02, id: 'rv:' + L.id, lake: L, min: 60, dir: a }); }
+    const want = home ? 0 : land > 14 ? 2 : r() < 0.85 ? 1 : 0;
+    const add = (R) => { c.list.push(R); indexRiver(c, R); };
+    for (const s of src) { const R = traceRiver(c, s, x0, z0, blocked); if (R) add(R); }
+    if (!want) return;
+    // sorgenti possibili: si provano le migliori e si tiene il fiume più lungo
+    const cand = [];
+    for (let i = 0; i < 150; i++) {
+      const x = x0 + 60 + r() * (RC - 120), z = z0 + 60 + r() * (RC - 120);
+      if (G.landMass(x, z) < 0.3) continue;
+      const h = G.heightAt(x, z); if (h < 4.8 || h > 46 || blocked(x, z)) continue;
+      const b = G.biomeAt(x, z); if (b === G.BIOME.DESERTO || b === G.BIOME.VULCANO) continue;
+      cand.push({ x, z, sc: h * 0.4 + G.landMass(x, z) * 12 + r() * 6, id: `rv:${cx}:${cz}:${cand.length}`, min: 55 });
+    }
+    cand.sort((a, b) => b.sc - a.sc);
+    for (let q = 0; q < want; q++) {
+      let best = null, n = 0;
+      for (const s of cand) { if (n >= 5) break; if (s.used || c.list.some((R) => near(R, s.x, s.z, 80))) continue; s.used = 1; n++; const R = traceRiver(c, s, x0, z0, blocked); if (R && (!best || R.len > best.len)) best = R; }
+      if (best) add(best);
+    }
+  }
+  const near = (R, x, z, d) => R.p.some((p) => (p.x - x) * (p.x - x) + (p.z - z) * (p.z - z) < d * d);
+  function traceRiver(c, s, x0, z0, blocked) {
+    // strada più comoda verso il mare (o verso un fiume già tracciato): Dijkstra su una griglia di 10 m
+    const GS = 10, N = Math.floor((RC - REDGE * 2) / GS), ox = x0 + REDGE, oz = z0 + REDGE;
+    const H = new Float32Array(N * N).fill(NaN), D = new Float32Array(N * N).fill(Infinity), PR = new Int32Array(N * N).fill(-1), done = new Uint8Array(N * N), LN = new Float32Array(N * N), CL = new Float32Array(N * N), LO = new Float32Array(N * N);
+    const hAt = (i) => { let h = H[i]; if (h !== h) { const x = ox + (i % N) * GS, z = oz + ((i / N) | 0) * GS; h = H[i] = blocked(x, z, s.lake) ? 1e6 : G.heightAt(x, z); } return h; };
+    const si = Math.round((s.x - ox) / GS), sj = Math.round((s.z - oz) / GS); if (si < 0 || sj < 0 || si >= N || sj >= N) return null;
+    const heap = [], push = (d, i) => { heap.push([d, i]); let k = heap.length - 1; while (k) { const p = (k - 1) >> 1; if (heap[p][0] <= heap[k][0]) break; const t = heap[p]; heap[p] = heap[k]; heap[k] = t; k = p; } };
+    const pop = () => { const top = heap[0], l = heap.pop(); if (heap.length) { heap[0] = l; let k = 0; for (;;) { let m = k * 2 + 1; if (m >= heap.length) break; if (m + 1 < heap.length && heap[m + 1][0] < heap[m][0]) m++; if (heap[k][0] <= heap[m][0]) break; const t = heap[m]; heap[m] = heap[k]; heap[k] = t; k = m; } } return top; };
+    const st = sj * N + si; D[st] = 0; push(0, st); H[st] = G.heightAt(s.x, s.z);
+    let end = -1, join = null, pops = 0, bs = -1e9;
+    while (heap.length && pops++ < 3200) {
+      const [d, i] = pop(); if (done[i]) continue; done[i] = 1;
+      if (d > 900) break;
+      const h = hAt(i), x = ox + (i % N) * GS, z = oz + ((i / N) | 0) * GS;
+      // foce: tra tutte le rive raggiungibili si preferisce quella che dà il fiume più lungo senza troppe salite
+      if (h < -1.2) { const sc = Math.min(LN[i], 330) - CL[i] * 7 - Math.max(0, LO[i] - 25) * 3; if (sc > bs) { bs = sc; end = i; join = null; } continue; }
+      if (i !== st) { let wet = 0; for (const R of c.list) { let bi = -1, bd = 121; for (let k = 6; k < R.p.length - 4; k++) { const q = R.p[k], e = (q.x - x) * (q.x - x) + (q.z - z) * (q.z - z); if (e < bd && q.L < h + 0.5) { bd = e; bi = k; } } if (bi >= 0) { const sc = Math.min(LN[i], 330) * 0.9 - CL[i] * 7 - Math.max(0, LO[i] - 25) * 3; if (sc > bs) { bs = sc; end = i; join = { R, k: bi }; } wet = 1; break; } } if (wet) continue; }
+      const ci = i % N, cj = (i / N) | 0;
+      for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+        if (!a && !b) continue; const ni = ci + a, nj = cj + b; if (ni < 0 || nj < 0 || ni >= N || nj >= N) continue;
+        const n = nj * N + ni; if (done[n]) continue; const hn = hAt(n); if (hn > 1e5) continue;
+        if (i === st && s.dir !== undefined && Math.cos(Math.atan2(b, a) - s.dir) < 0.2) continue; // dal lago si esce dalla bocca
+        const l = GS * (a && b ? 1.4142 : 1), nd = d + l * (1 + Math.max(0, hn) * 0.02 + Math.max(0, 3 - hn) * 1.3 + 0.5 * G.hash2(ni + (x0 | 0), nj + (z0 | 0), 77)) + Math.max(0, hn - h) * 9;
+        if (nd < D[n]) { D[n] = nd; PR[n] = i; LN[n] = LN[i] + l; LO[n] = LO[i] + (hn < 2 ? l : 0); CL[n] = CL[i] + Math.max(0, hn - h); push(nd, n); }
+      }
+    }
+    if (end < 0) return null;
+    let raw = []; for (let i = end; i >= 0; i = PR[i]) raw.push([ox + (i % N) * GS, oz + ((i / N) | 0) * GS]);
+    raw.reverse(); raw[0] = [s.x, s.z];
+    if (join) { const q = join.R.p[join.k]; raw.push([q.x, q.z]); }
+    if ((raw.length - 1) * GS < s.min) return null;
+    // anse: si ammorbidisce la spezzata e la si fa ondeggiare un po'
+    for (let it = 0; it < 2; it++) raw = raw.map((p, i) => (i && i < raw.length - 1 ? [p[0] * 0.5 + (raw[i - 1][0] + raw[i + 1][0]) * 0.25, p[1] * 0.5 + (raw[i - 1][1] + raw[i + 1][1]) * 0.25] : p));
+    const wob = (i, n) => 4.2 * Math.min(1, i / 2, (n - 1 - i) / 2);
+    raw = raw.map((p, i) => { const a = raw[Math.max(0, i - 1)], b = raw[Math.min(raw.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, w = wob(i, raw.length) * G.nB(p[0] * 0.03 + 7, p[1] * 0.03) * 1.6; return [p[0] - (b[1] - a[1]) / l * w, p[1] + (b[0] - a[0]) / l * w]; });
+    // spline di Catmull-Rom, un punto ogni 2,5 m
+    const P = []; let acc = 0, lx = null, lz = null;
+    for (let i = 0; i < raw.length - 1; i++) {
+      const a = raw[Math.max(0, i - 1)], b = raw[i], d = raw[i + 1], e = raw[Math.min(raw.length - 1, i + 2)];
+      for (let q = 0; q < 24; q++) { const t = q / 24, t2 = t * t, t3 = t2 * t, f = (k) => 0.5 * (2 * b[k] + (d[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * d[k] - e[k]) * t2 + (3 * b[k] - a[k] - 3 * d[k] + e[k]) * t3);
+        const x = f(0), z = f(1); if (lx !== null) acc += Math.hypot(x - lx, z - lz); if (lx === null || acc >= RDS) { P.push({ x, z }); acc = 0; } lx = x; lz = z; }
+    }
+    { const l = raw[raw.length - 1]; P.push({ x: l[0], z: l[1] }); }
+    const n = P.length; if (n < 12) return null;
+    const g = P.map((p) => G.heightAt(p.x, p.z)), sm = g.map((v, i) => { let q = 0, w = 0; for (let k = -2; k <= 2; k++) if (g[i + k] !== undefined) { q += g[i + k]; w++; } return q / w; });
+    // livello dell'acqua: scende piano, e dove il monte cala troppo in fretta salta (cascata)
+    const T = []; let mn = Infinity; for (let i = 0; i < n; i++) { mn = Math.min(mn, sm[i]); T.push(Math.max(0, mn - 0.35)); }
+    const Lend = join ? join.R.p[join.k].L : 0, falls = [];
+    let L = s.lake ? s.lake.level - 0.04 : T[0] - 0.05, last = -9;
+    for (let i = 0; i < n; i++) {
+      const t = Math.max(T[i], Lend);
+      if (i) {
+        if (L - t > 0.95 && i - last > 5 && i > 3 && i < n - 2) {
+          const j = Math.min(n - 1, i + 14), low = Math.max(T[j], Lend);
+          let hF = Math.min(11, Math.max(1.4, L - (t * 0.4 + low * 0.6))); if (L - hF < Lend + 0.12) hF = L - Lend - 0.02;
+          if (hF > 0.8) { falls.push({ i, h: hF, top: L, bot: L - hF }); L -= hF; last = i; }
+        } else L = Math.max(Math.min(L, t), L - (L - t > 0.02 ? 0.045 : 0.004) * RDS);
+      }
+      L = Math.max(L, Lend); P[i].L = L; P[i].g = sm[i];
+    }
+    if (s.lake) P[0].L = s.lake.level;
+    // larghezza e profondità: cresce verso il mare; pozza larga e fonda sotto ogni cascata
+    const big = Math.min(1, n * RDS / 260);
+    for (let i = 0; i < n; i++) {
+      const u = i / (n - 1), p = P[i];
+      p.w = (1.25 + (1.3 + 2.3 * big) * Math.pow(u, 0.7)) * (1 + 0.22 * G.nC(p.x * 0.06, p.z * 0.06)) * (join ? 0.8 : 1 + 0.7 * G.smooth(0.86, 1, u));
+      p.d = 0.5 + p.w * 0.2; p.f = 0;
+    }
+    for (const F of falls) for (let k = 0; k < 5; k++) { const p = P[F.i + k]; if (!p) break; const q = [0.75, 1, 1, 0.65, 0.25][k], m = Math.min(1, F.h / 6); p.w += (0.9 + m * 2.2) * q; p.d = Math.max(p.d, p.d + (0.4 + m * 1.3) * q); p.f = Math.max(p.f, q); }
+    let s0 = 0; const R = { id: s.id, p: P, falls, lake: s.lake || null, join: join ? join.R.id : null, x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 };
+    P.forEach((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1; p.tx = (b.x - a.x) / l; p.tz = (b.z - a.z) / l; if (i) s0 += Math.hypot(p.x - a.x, p.z - a.z); p.s = s0; R.x0 = Math.min(R.x0, p.x - 30); R.x1 = Math.max(R.x1, p.x + 30); R.z0 = Math.min(R.z0, p.z - 30); R.z1 = Math.max(R.z1, p.z + 30); });
+    R.len = s0; return R;
+  }
+  const bkey = (i, j) => i * 65536 + j;
+  function indexRiver(c, R) {
+    const F = new Set(R.falls.map((f) => f.i));
+    for (let i = 0; i < R.p.length - 1; i++) {
+      const a = R.p[i], b = R.p[i + 1], reach = Math.max(a.w, b.w) + 4 + Math.min(20, Math.max(Math.abs(a.g - a.L), Math.abs(b.g - b.L)) * 1.5 + 4);
+      const S = { R, a, b, dx: b.x - a.x, dz: b.z - a.z, fall: F.has(i + 1), reach, nf: null };
+      { let bd = 26; for (const f of R.falls) { const sf = (R.p[f.i - 1].s + R.p[f.i].s) / 2, d = Math.abs((a.s + b.s) / 2 - sf); if (d < bd) { bd = d; f.s = sf; S.nf = f; } } } S.l2 = S.dx * S.dx + S.dz * S.dz || 1e-6;
+      for (let j = Math.floor((Math.min(a.z, b.z) - reach) / RB); j <= Math.floor((Math.max(a.z, b.z) + reach) / RB); j++) for (let q = Math.floor((Math.min(a.x, b.x) - reach) / RB); q <= Math.floor((Math.max(a.x, b.x) + reach) / RB); q++) {
+        const k = bkey(q, j); let l = c.b.get(k); if (!l) c.b.set(k, (l = [])); l.push(S);
+      }
+    }
+  }
+  const _ri = { e: 0, w: 0, L: 0, d: 0, dist: 0, f: 0, R: null, tx: 0, tz: 0 };
+  // punto più vicino del fiume: e = distanza dalla riva (negativa = dentro l'acqua)
+  G.riverAt = function (x, z) {
+    const c = RIV.get(rcell(x) * 73856 + rcell(z)) || riverCell(rcell(x), rcell(z));
+    if (!c.b.size) return null;
+    const l = c.b.get(bkey(Math.floor(x / RB), Math.floor(z / RB))); if (!l) return null;
+    let bs = null, be = 1e9, bt = 0;
+    for (const S of l) {
+      if (G.rivOff.size && G.rivOff.has(S.R.id)) continue;
+      let t = ((x - S.a.x) * S.dx + (z - S.a.z) * S.dz) / S.l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const ex = x - S.a.x - S.dx * t, ez = z - S.a.z - S.dz * t, e = Math.sqrt(ex * ex + ez * ez) - (S.a.w + (S.b.w - S.a.w) * t);
+      if (e < be) { be = e; bs = S; bt = t; }
+    }
+    if (!bs || be > 26) return null;
+    const a = bs.a, b = bs.b, o = _ri; o.e = be; o.R = bs.R; o.w = a.w + (b.w - a.w) * bt; o.d = a.d + (b.d - a.d) * bt; o.f = a.f + (b.f - a.f) * bt;
+    const k = bs.fall ? G.smooth(0.38, 0.62, bt) : bt; o.L = a.L + (b.L - a.L) * k; o.fall = bs.fall ? 1 : 0; o.nf = bs.nf; o.l = l; o.tx = a.tx; o.tz = a.tz; o.s = a.s + (b.s - a.s) * bt;
+    return o;
+  };
+  function carveRiver(x, z, h) {
+    const r = G.riverAt(x, z); if (!r) return h;
+    const e = r.e; let L = r.L;
+    // fuori dall'acqua il livello è una media dei tratti vicini: vicino a cascate e anse le sponde restano morbide, senza lame
+    if (e > 0.15 && r.nf) {
+      const l = r.l, q = 1 / (0.35 + e * 0.42); let sw = 0, sl = 0;
+      for (const S of l) {
+        if (S.R !== r.R) continue; let t = ((x - S.a.x) * S.dx + (z - S.a.z) * S.dz) / S.l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const ex = x - S.a.x - S.dx * t, ez = z - S.a.z - S.dz * t, w = Math.exp((e - Math.sqrt(ex * ex + ez * ez) + S.a.w + (S.b.w - S.a.w) * t) * q); sw += w; sl += w * (S.a.L + (S.b.L - S.a.L) * t);
+      }
+      L += (sl / sw - L) * G.smooth(0.15, 1.4, e);
+    }
+    if (e < 0) { // letto: conca con sassi e buche
+      const q = 1 + e / r.w, bed = L - r.d * Math.pow(1 - q * q, 0.7) + G.nA(x * 0.45 + 3, z * 0.45) * 0.16 * (1 - q);
+      return L < 0.35 ? Math.min(h, bed) : bed;
+    }
+    const bank = L + 0.32 * G.smooth(0, 1.3, e);
+    if (h < bank && L < 0.35) return h;
+    const VR = 2.6 + Math.min(20, Math.abs(h - bank) * 1.35), k = G.smooth(0.7, 0.7 + VR, e);
+    // le pareti delle gole sono irregolari: speroni e rientranze
+    const rough = h - bank > 1.2 ? (Math.abs(G.nB(x * 0.16, z * 0.16)) * 1.3 - 0.3) * Math.min(1, (h - bank) * 0.25) * 4 * k * (1 - k) : 0;
+    return bank + (h - bank) * k + rough;
+  }
+  // acqua del fiume nel punto: livello, o null se è asciutto
+  G.riverLevelAt = function (x, z) { const r = G.riverAt(x, z); return r && r.e < 0.25 ? r.L : null; };
   function baseHeight(x, z) {
     const m = G.landMass(x, z);
     let h = G.piecewise(PROFILE, m);

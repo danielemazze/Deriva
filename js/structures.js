@@ -1210,8 +1210,8 @@
     }
     // animazioni: pale dei mulini, bandiere, faro, luci notturne
     const night = G.sky.night;
-    S.mats().glow.emissiveIntensity = 0.15 + night * 2.2;
-    S.mats().glass.emissiveIntensity = night * 1.4;
+    S.mats().glow.emissiveIntensity = 0.15 + night * 3.4;
+    S.mats().glass.emissiveIntensity = night * 1.3;
     for (const a of S.active.values()) {
       // trappole a pressione (cripta del castello)
       if (a.traps && a.near) for (const tr of a.traps) {

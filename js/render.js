@@ -81,15 +81,20 @@
 
   /* ---------------- PATCH DEI MATERIALI ----------------
      aggiunge: posizione mondo, vento, caustiche, assorbimento subacqueo */
-  G.shared = { uTime: { value: 0 }, uSunInt: { value: 1 }, uWind: { value: 1 }, uWaterY: { value: 0 }, uCamPos: { value: new THREE.Vector3() }, uGrassDist: { value: 60 }, uWet: { value: 0 }, uDry: { value: 0 } };
+  G.shared = { uTime: { value: 0 }, uSunInt: { value: 1 }, uWind: { value: 1 }, uWaterY: { value: 0 }, uCamPos: { value: new THREE.Vector3() }, uGrassDist: { value: 60 }, uWet: { value: 0 }, uDry: { value: 0 }, uCSh: { value: new THREE.Vector4(0, 0, 0, 0) } };
+  G.GLSL_CLOUDSH = `
+  uniform vec4 uCSh;
+  float csH(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+  float csN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(csH(i), csH(i+vec2(1,0)), f.x), mix(csH(i+vec2(0,1)), csH(i+vec2(1,1)), f.x), f.y); }
+  float cloudSh(vec2 p){ if (uCSh.z < 0.01) return 1.0; vec2 q = p * 0.0085 + uCSh.xy; float n = csN(q) * 0.62 + csN(q * 2.7 + 9.0) * 0.38; return 1.0 - uCSh.z * smoothstep(uCSh.w, uCSh.w + 0.2, n); }`;
   G.patch = function (mat, opt) {
     opt = opt || {};
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uTime = G.shared.uTime; sh.uniforms.uSunInt = G.shared.uSunInt; sh.uniforms.uWind = G.shared.uWind;
-      sh.uniforms.uWaterY = G.shared.uWaterY; sh.uniforms.uCamPos = G.shared.uCamPos; sh.uniforms.uGrassDist = G.shared.uGrassDist; sh.uniforms.uWet = G.shared.uWet; sh.uniforms.uDry = G.shared.uDry;
+      sh.uniforms.uWaterY = G.shared.uWaterY; sh.uniforms.uCamPos = G.shared.uCamPos; sh.uniforms.uGrassDist = G.shared.uGrassDist; sh.uniforms.uWet = G.shared.uWet; sh.uniforms.uDry = G.shared.uDry; sh.uniforms.uCSh = G.shared.uCSh;
       const acgT = opt.terrain && G.ACG && G.ACG.terrain;
       if (opt.cut && G.Demo) Object.assign(sh.uniforms, G.Demo.U);
-      if (opt.terrain) { Object.assign(sh.uniforms, opt.terrain); if (G.Dig) Object.assign(sh.uniforms, G.Dig.U); if (acgT) { sh.uniforms.tAC = { value: acgT.C }; sh.uniforms.tAN = { value: acgT.N }; } }
+      if (opt.terrain) { Object.assign(sh.uniforms, opt.terrain); if (G.Prato) Object.assign(sh.uniforms, { tGM: G.Prato.U.tGM, uGM: G.Prato.U.uGM, uGDist: G.Prato.U.uGDist }); if (G.Dig) Object.assign(sh.uniforms, G.Dig.U); if (acgT) { sh.uniforms.tAC = { value: acgT.C }; sh.uniforms.tAN = { value: acgT.N }; } }
       let vs = sh.vertexShader, fs = sh.fragmentShader;
       vs = 'varying vec3 vWPos; varying vec3 vWN; uniform float uTime; uniform float uWind; uniform vec3 uCamPos; uniform float uGrassDist;\n' + vs;
       let windCode = '';
@@ -122,7 +127,7 @@
         }`;
       }
       vs = vs.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + windCode + (opt.terrain ? '\n vBio = aBio; vBio2 = aBio2;' : ''));
-      if (opt.terrain) vs = 'attribute vec4 aBio; varying vec4 vBio; attribute vec3 aBio2; varying vec3 vBio2;\n' + vs;
+      if (opt.terrain) vs = 'attribute vec4 aBio; varying vec4 vBio; attribute vec4 aBio2; varying vec4 vBio2;\n' + vs;
       vs = vs.replace('#include <project_vertex>', `#include <project_vertex>
         #ifdef USE_INSTANCING
           vWPos = (modelMatrix * instanceMatrix * vec4(transformed,1.0)).xyz;
@@ -131,9 +136,9 @@
           vWPos = (modelMatrix * vec4(transformed,1.0)).xyz;
           vWN = normalize(mat3(modelMatrix) * objectNormal);
         #endif`);
-      const fsHead = 'varying vec3 vWPos; varying vec3 vWN; uniform float uTime; uniform float uSunInt; uniform float uWaterY; uniform float uWet; uniform float uDry;\n' + G.GLSL_CAUSTIC + '\n';
+      const fsHead = 'varying vec3 vWPos; varying vec3 vWN; uniform float uTime; uniform float uSunInt; uniform float uWaterY; uniform float uWet; uniform float uDry;\n' + G.GLSL_CAUSTIC + G.GLSL_CLOUDSH + '\n';
       if (opt.terrain) {
-        fs = fsHead + 'varying vec4 vBio; varying vec3 vBio2;\nuniform sampler2D tSand; uniform sampler2D tSandN; uniform sampler2D tRock; uniform sampler2D tRockN; uniform sampler2D tDirt; uniform sampler2D tDirtN; uniform sampler2D tSea; uniform sampler2D tSeaN; uniform float uDual; uniform float uPhoto; uniform vec4 uDig[64]; uniform int uDigN;\n' + `
+        fs = fsHead + 'varying vec4 vBio; varying vec4 vBio2;\nuniform highp sampler2D tGM; uniform vec4 uGM; uniform float uGDist;\n' + G.GLSL_GRASS + '\nuniform sampler2D tSand; uniform sampler2D tSandN; uniform sampler2D tRock; uniform sampler2D tRockN; uniform sampler2D tDirt; uniform sampler2D tDirtN; uniform sampler2D tSea; uniform sampler2D tSeaN; uniform float uDual; uniform float uPhoto; uniform vec4 uDig[64]; uniform int uDigN;\n' + `
         float tHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float tNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
           return mix(mix(tHash(i), tHash(i+vec2(1,0)), f.x), mix(tHash(i+vec2(0,1)), tHash(i+vec2(1,1)), f.x), f.y); }
@@ -151,6 +156,9 @@
           float dn = tNoise(vWPos.xz*0.045) * 0.65 + tNoise(vWPos.xz*0.17) * 0.35;
           float dirt = grass * (smoothstep(0.62, 0.8, dn) + smoothstep(3.4, 2.4, h) * 0.7 + vBio.z * 0.25 * smoothstep(0.4, 0.7, dn));
           dirt = min(dirt, grass); grass -= dirt;
+          // letto e rive dei fiumi: ciottoli e terra bagnata
+          { float rv = smoothstep(0.62, 0.95, vBio2.w + (tNoise(vWPos.xz * 0.9) - 0.5) * 0.25), rs = smoothstep(0.35, 0.65, tNoise(vWPos.xz * 0.5 + 3.0));
+            grass *= 1.0 - rv; sand *= 1.0 - rv; dirt = mix(dirt, 1.0 - rs, rv); rock = mix(rock, rs, rv * 0.9); }
           // deserto: tutto sabbia
           sand += (grass + dirt) * des; grass *= 1.0 - des; dirt *= 1.0 - des;
           under = smoothstep(-0.6, -2.2, h);
@@ -165,6 +173,7 @@
         uniform highp sampler2DArray tAC; uniform highp sampler2DArray tAN;
         bool tFar = false; // lontano: un solo campionamento e niente rilievo (si risparmia scheda video, non si vede la differenza)
         vec4 triA(highp sampler2DArray t, vec2 uv, float l){ vec4 a = texture(t, vec3(uv, l)); if (uDual < 0.5 || tFar) return a; vec2 r = mat2(0.8, -0.6, 0.6, 0.8) * uv * 0.317 + vec2(0.37, 0.11); return mix(a, texture(t, vec3(r, l)), 0.45); }
+        vec4 triW(highp sampler2DArray t, vec2 uv, vec2 uv2, float k, float l){ if (k < 0.01) return triA(t, uv, l); vec4 b = triA(t, uv2, l); if (k > 0.99) return b; return mix(triA(t, uv, l), b, k); }
         #endif
         vec4 tri(sampler2D t, vec2 uv){ vec4 a = texture2D(t, uv); if (uDual < 0.5) return a; vec2 r = mat2(0.8, -0.6, 0.6, 0.8) * uv * 0.317 + vec2(0.37, 0.11); return mix(a, texture2D(t, r), 0.45); }
         ` + fs;
@@ -185,12 +194,22 @@
           float floorK = clamp(vBio2.z * 1.3 - 0.15 + (tNoise(tp * 0.09) - 0.5) * 0.5, 0.0, 1.0);
           vec2 uvG2 = tp * 0.36;
           float camD = length(vWPos - cameraPosition); tFar = camD > 80.0;
-          vec4 cg = mix(triA(tAC, uvG, 0.0), triA(tAC, uvG2, 1.0), lushN), cs = triA(tAC, uvS, 2.0), cr = triA(tAC, uvR, 3.0), cd = mix(triA(tAC, uvD, 4.0), triA(tAC, uvD * 0.9, 5.0), floorK);
+          // rilievo vero da vicino: la terra, i sassi e la sabbia si spostano secondo la loro altezza (displacement in parallasse, con un po' di rumore)
+          if (uDual > 0.5 && camD < 15.0 && tSnow < 0.5) {
+            vec3 Vp = normalize(cameraPosition - vWPos); vec2 pd = Vp.xz / max(Vp.y, 0.6) * 0.042 * (1.0 - smoothstep(8.0, 15.0, camD)) * (0.7 + tNoise(tp * 0.7) * 0.6);
+            for (int i = 0; i < 2; i++) { float hh = 0.0;
+              if (tw.y > 0.1) hh += tw.y * 0.45 * texture(tAN, vec3((tp + 0.0) * 0.33, 2.0)).w; if (tw.z > 0.1) hh += tw.z * 1.5 * texture(tAN, vec3(vec2(tp.x + vWPos.y * 0.35, tp.y + vWPos.y * 0.2) * 0.22, 3.0)).w; if (tw.w > 0.1) hh += tw.w * texture(tAN, vec3(tp * 0.3, 4.0)).w; if (tw.x > 0.1) hh += tw.x * 0.6 * texture(tAN, vec3(tp * 0.42, 0.0)).w;
+              tp = vWPos.xz + pd * (hh - 0.45); }
+            uvG = tp * 0.42; uvS = tp * 0.33; uvR = vec2(tp.x + vWPos.y * 0.35, tp.y + vWPos.y * 0.2) * 0.22; uvD = tp * 0.3; uvW = tp * 0.14; uvG2 = tp * 0.36;
+          }
+          // pareti ripide: la roccia si proietta di fianco, niente texture stirata
+          vec3 aN3 = abs(vWN); vec2 uvV = vec2(aN3.x > aN3.z ? vWPos.z : vWPos.x, vWPos.y) * 0.22; float stK = 1.0 - smoothstep(0.58, 0.80, aN3.y);
+          vec4 cg = mix(triA(tAC, uvG, 0.0), triA(tAC, uvG2, 1.0), lushN), cs = triA(tAC, uvS, 2.0), cr = triW(tAC, uvR, uvV, stK, 3.0), cd = mix(triA(tAC, uvD, 4.0), triA(tAC, uvD * 0.9, 5.0), floorK);
           vec4 cw = triA(tAC, uvW, 6.0);
           vec4 cSn = tSnow > 0.001 ? triA(tAC, tp * 0.28, 7.0) : vec4(0.8); vec4 aSn = vec4(0.5, 0.5, 0.8, 0.5);
           if (!tFar && tSnow > 0.001) aSn = triA(tAN, tp * 0.28, 7.0);
           vec4 aG = vec4(0.5, 0.5, 0.85, 0.5), aS = aG, aR = aG, aD = aG;
-          if (!tFar) { aG = mix(triA(tAN, uvG, 0.0), triA(tAN, uvG2, 1.0), lushN); aS = mix(triA(tAN, uvS, 2.0), triA(tAN, uvW, 6.0), tUnder); aR = triA(tAN, uvR, 3.0); aD = mix(triA(tAN, uvD, 4.0), triA(tAN, uvD * 0.9, 5.0), floorK); }
+          if (!tFar) { aG = mix(triA(tAN, uvG, 0.0), triA(tAN, uvG2, 1.0), lushN); aS = mix(triA(tAN, uvS, 2.0), triA(tAN, uvW, 6.0), tUnder); aR = triW(tAN, uvR, uvV, stK, 3.0); aD = mix(triA(tAN, uvD, 4.0), triA(tAN, uvD * 0.9, 5.0), floorK); }
           // passaggi naturali: dove due terreni si toccano vince quello più alto (sabbia nelle crepe, erba tra i sassi)
           if (!tFar) { vec4 hw = tw + vec4(aG.w, aS.w, aR.w, aD.w) * 0.6 * step(0.001, tw);
             float hm = max(max(hw.x, hw.y), max(hw.z, hw.w)) - 0.25;
@@ -209,13 +228,23 @@
           cg.rgb = mix(cg.rgb, cg.rgb * vec3(0.78, 1.05, 0.42) + vec3(0.012, 0.03, 0.0), canopy * 0.55);
           cs.rgb *= mix(vec3(1.0), vec3(1.1, 0.96, 0.8), vBio.x);
           cr.rgb *= mix(vec3(1.0), vec3(1.2, 0.95, 0.74), vBio.x);
+          // vicino ai fiumi la roccia è scura, bagnata, con il muschio
+          { float rk = smoothstep(0.02, 0.55, vBio2.w); cr.rgb *= mix(vec3(1.0), vec3(0.40, 0.42, 0.40), rk); cr.rgb = mix(cr.rgb, vec3(0.045, 0.075, 0.018) * (0.5 + cr.g * 2.2), rk * smoothstep(0.45, 0.75, tNoise(vWPos.xz * 0.8 + vWPos.y * 0.6)) * 0.75); }
           cs = mix(cs, cw * vec4(1.05, 1.0, 0.92, 1.0), tUnder);
+          // sotto i fili d'erba la terra è scura; lontano, dove i fili non si disegnano più, il prato prende i loro stessi toni
+          { vec3 gt = gTone(tp, vBio.y, vBio.z, canopy, uDry); float gcd = length(vWPos - cameraPosition);
+            float lumG = dot(cg.rgb, vec3(0.35, 0.5, 0.15));
+            vec3 farG = gt * (0.42 + 3.0 * lumG), soil = cd.rgb * vec3(0.105, 0.105, 0.085) + gt * 0.05;
+            float gd = 0.0; if (uGM.z > 0.5 && gcd < uGDist) gd = gCell(tGM, tp, uGM).y;
+            float k = smoothstep(uGDist, uGDist * 0.35, gcd) * (uGM.w > 0.0 ? 0.72 + 0.28 * uGM.w : 0.0);
+            vec3 bare = mix(farG * 0.7, cg.rgb * 0.5, 0.6); { float ss = smoothstep(0.10, 0.30, 1.0 - vWN.y) * 0.75; vec3 er = cd.rgb * 0.45 + gt * 0.25; bare = mix(bare, er, ss); farG = mix(farG, er, ss * 0.6); }
+            cg.rgb = mix(farG, mix(bare, soil, smoothstep(0.0, 0.45, gd)), k);
+            cd.rgb = mix(cd.rgb, cd.rgb * vec3(0.15, 0.15, 0.125) + gt * 0.03, k * smoothstep(0.0, 0.4, gd)); }
           vec4 tcol = cg*tw.x + cs*tw.y + cr*tw.z + cd*tw.w;
           // variazione su larga scala: macchie più secche, più verdi, più scure
           float mv = tNoise(tp * 0.012) * 0.6 + tNoise(tp * 0.05) * 0.4;
           tcol.rgb *= mix(0.86, 1.1, mv);
-          tcol.rgb = mix(tcol.rgb, tcol.rgb * vec3(1.15, 1.05, 0.72), smoothstep(0.55, 0.85, tNoise(tp * 0.02 + 7.0)) * tw.x * 0.6);
-          float wet = max(smoothstep(1.1, 0.2, vWPos.y) * tw.y * (1.0 - tUnder), uWet * 0.55 * (1.0 - tSnow));
+                    float wet = max(smoothstep(1.1, 0.2, vWPos.y) * tw.y * (1.0 - tUnder), uWet * 0.55 * (1.0 - tSnow)); wet = max(wet, smoothstep(0.78, 0.97, vBio2.w) * 0.95);
           tcol.rgb *= mix(1.0, 0.6, wet);
           // neve: texture vera (non bianco pieno), un po' più scura dove è in ombra di rilievo; ai bordi lascia vedere roccia e terra
           float snowEdge = smoothstep(0.0, 1.0, tSnow * (0.75 + cSn.r * 0.5));
@@ -287,6 +316,9 @@
           }
         }
         #include <output_fragment>`);
+      // ombre delle nuvole che corrono sul paesaggio
+      fs = fs.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+          { float cs = cloudSh(vWPos.xz); reflectedLight.directDiffuse *= cs; reflectedLight.directSpecular *= cs; }`);
       if (opt.cut) fs = fs.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
           for (int i = 0; i < 48; i++) { if (i >= uCutN) break; vec4 c = uCut[i]; if (all(lessThan(abs(vWPos - c.xyz), vec3(c.w)))) discard; }`).replace('void main()', 'uniform vec4 uCut[48]; uniform int uCutN;\nvoid main()');
       if (opt.alphaTag) fs = fs.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a = ' + opt.alphaTag.toFixed(2) + ';');
@@ -576,13 +608,13 @@
         tColor: { value: null }, tScene: { value: null }, tDepth: { value: null }, uInvProj: { value: new THREE.Matrix4() }, uCamWorld: { value: new THREE.Matrix4() },
         uNear: { value: 0.1 }, uFar: { value: 2000 }, uSunScreen: { value: new THREE.Vector2() }, uSunVis: { value: 0 }, uSunDir: { value: new THREE.Vector3() },
         uSunCol: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uZen: { value: new THREE.Color() }, uFogDen: { value: 0.002 },
-        uUnder: { value: 0 }, uTime: G.shared.uTime, uGod: { value: 1 }, uExposure: { value: 1 }, uAmb: { value: new THREE.Color() }, uRes: { value: new THREE.Vector2() },
+        uUnder: { value: 0 }, tVol: G.Luce.U.tVol, tBloom: G.Luce.U.tBloom, uVolK: G.Luce.U.uVolK, uBloomK: G.Luce.U.uBloomK, uTime: G.shared.uTime, uGod: { value: 1 }, uExposure: { value: 1 }, uAmb: { value: new THREE.Color() }, uRes: { value: new THREE.Vector2() },
         uDamage: { value: 0 }, uSleep: { value: 0 }, uAO: { value: 1 },
         uMist: { value: 0 }, uMistH: { value: 4 }, uGodK: { value: 0.3 }, uCamDepth: { value: 0 }, uHeat: { value: 0 }, uDark: { value: 0 }, uShader: { value: 0 }, uSeaY: { value: 0 },
       },
       vertexShader: QUAD_VS,
       fragmentShader: `
-        uniform sampler2D tColor, tScene, tDepth; uniform mat4 uInvProj, uCamWorld; uniform float uNear, uFar, uSunVis, uFogDen, uUnder, uTime, uGod, uExposure, uDamage, uSleep, uAO, uMist, uMistH, uGodK, uCamDepth, uHeat, uDark, uShader, uSeaY;
+        uniform sampler2D tColor, tScene, tDepth, tVol, tBloom; uniform float uVolK, uBloomK; uniform mat4 uInvProj, uCamWorld; uniform float uNear, uFar, uSunVis, uFogDen, uUnder, uTime, uGod, uExposure, uDamage, uSleep, uAO, uMist, uMistH, uGodK, uCamDepth, uHeat, uDark, uShader, uSeaY;
         uniform vec2 uSunScreen, uRes; uniform vec3 uSunDir, uSunCol, uHor, uZen, uAmb; varying vec2 vUv;
         float lin(float d){ float z = d*2.0-1.0; return 2.0*uNear*uFar/(uFar+uNear - z*(uFar-uNear)); }
         vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1.0); }
@@ -591,7 +623,7 @@
           // tColor contiene solo l'acqua (alfa 0); dove è vuoto (alfa 1) si legge la scena
           vec2 suv = vUv;
           if (uHeat > 0.01) suv.x += sin(vUv.y * 140.0 + uTime * 6.0) * 0.0012 * uHeat * smoothstep(0.35, 0.55, vUv.y) * (1.0 - smoothstep(0.55, 0.75, vUv.y));
-          vec4 c = texture2D(tColor, suv); if (c.a > 0.5) c = texture2D(tScene, suv);
+          vec4 c = texture2D(tColor, suv);
           float dRaw = texture2D(tDepth, vUv).r;
           vec4 vr = uInvProj * vec4(vUv*2.0-1.0, 1.0, 1.0); vr.xyz /= vr.w;
           vec3 rayV = normalize(vr.xyz);
@@ -656,24 +688,15 @@
             vec2 p = vUv + stepv * jitter;
             float acc = 0.0, w = 1.0;
             for (int i = 0; i < 30; i++) {
-              vec4 s = texture2D(tColor, p); if (s.a > 0.5) s = texture2D(tScene, p);
+              vec4 s = texture2D(tColor, p);
               float m = (1.0 - abs(s.a - 0.3)*6.0) * clamp(dot(s.rgb, vec3(0.3,0.5,0.2))*0.6, 0.0, 2.0);
               acc += max(m, 0.0) * w; w *= 0.955; p += stepv;
             }
             acc /= 30.0;
             float fall = pow(max(1.0 - length(dir*vec2(uRes.x/uRes.y,1.0))*0.9, 0.0), 1.6);
-            col += uSunCol * acc * fall * uSunVis * uGodK * (uShader > 0.5 ? vec3(2.6, 2.25, 1.7) : vec3(1.0));
+            col += uSunCol * acc * fall * uSunVis * uGodK * (uShader > 0.5 ? vec3(2.6, 2.25, 1.7) : vec3(1.0)) * (1.0 - uVolK * 0.6);
           }
           if (uShader > 0.5 && uUnder < 0.5) {
-            // bagliore (bloom) dei punti più luminosi: cielo, sole, fuochi, riflessi sull'acqua
-            vec3 bl = vec3(0.0); float rad = 0.028;
-            for (int i = 0; i < 16; i++) {
-              float fi = float(i), ang = fi * 2.39996 + h12(vUv*uRes) * 0.5, rr = sqrt((fi + 0.5) / 16.0) * rad;
-              vec2 o = vec2(cos(ang), sin(ang)) * rr * vec2(uRes.y / uRes.x, 1.0);
-              vec4 s = texture2D(tColor, vUv + o); if (s.a > 0.5) s = texture2D(tScene, vUv + o);
-              float sl = dot(s.rgb, vec3(0.3, 0.55, 0.15)); bl += s.rgb * smoothstep(1.15, 2.2, sl); // solo sole, cielo vicino al sole, fuochi, riflessi: non neve né sabbia
-            }
-            col += bl / 16.0 * 1.1;
             // alone del sole
             float sd = max(dot(ray, uSunDir), 0.0);
             col += uSunCol * (pow(sd, 18.0) * 0.16 + pow(sd, 400.0) * 0.9) * smoothstep(-0.05, 0.1, uSunDir.y) * (1.0 - isSolid); // solo dove si vede il cielo
@@ -690,6 +713,10 @@
             shafts = pow(shafts, 3.0) * pow(ang, 2.5);
             float lit = clamp(dot(uSunCol, vec3(0.3,0.5,0.2))*0.25, 0.0, 1.0);
             col += vec3(0.6, 0.95, 1.0) * shafts * lit * (0.8 + uGodK) * smoothstep(0.0, 0.4, ray.y + 0.3);
+          }
+          if (uUnder < 0.5) {
+            if (uVolK > 0.5) col = col * (1.0 - 0.10 * clamp(dot(texture2D(tVol, vUv).rgb, vec3(0.4)), 0.0, 1.0)) + texture2D(tVol, vUv).rgb; // raggi volumetrici
+            if (uBloomK > 0.01) col += texture2D(tBloom, vUv).rgb * uBloomK * 0.30;
           }
           col *= uExposure;
           col = mix(col, col * vec3(1.08, 1.0, 0.86), uHeat * 0.5);

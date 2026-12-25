@@ -29,7 +29,9 @@
   const SHIP_N = ['La Sirena', 'Il Delfino', 'San Telmo', 'La Fortuna', 'Il Grifone', 'La Speranza', 'Il Corsaro', 'La Medusa'];
 
   /* ---------- luoghi di una regione ---------- */
-  P.region = function (rx, rz) {
+  // i luoghi si scelgono sul terreno senza fiumi (così restano dov'erano, e i fiumi li evitano)
+  const dry = (fn) => function (...a) { const o = G._noRiv; G._noRiv = true; try { return fn.apply(this, a); } finally { G._noRiv = o; } };
+  P.region = dry(function (rx, rz) {
     const key = rx + ',' + rz;
     let r = P.cache.get(key); if (r) return r;
     r = [];
@@ -163,7 +165,7 @@
     for (const p of r) P.byIdMap.set(p.id, p);
     P.cache.set(key, r);
     return r;
-  };
+  });
   P.near = function (x, z, rad, type) {
     const out = [];
     const r0x = Math.floor((x - rad) / REG), r1x = Math.floor((x + rad) / REG), r0z = Math.floor((z - rad) / REG), r1z = Math.floor((z + rad) / REG);
@@ -185,7 +187,7 @@
   };
 
   /* ---------- punti del tesoro (uno per cella da 256 m) ---------- */
-  P.treasureCell = function (tx, tz) {
+  P.treasureCell = dry(function (tx, tz) {
     const key = tx + ',' + tz;
     if (P.tcache.has(key)) return P.tcache.get(key);
     const rnd = G.mulberry32(hashR(tx, tz, 31));
@@ -199,7 +201,7 @@
     if (t) P.byIdMap.set(t.id, t);
     P.tcache.set(key, t);
     return t;
-  };
+  });
   P.treasuresNear = function (x, z, rad) {
     const out = [];
     for (let tz = Math.floor((z - rad) / TREG); tz <= Math.floor((z + rad) / TREG); tz++) for (let tx = Math.floor((x - rad) / TREG); tx <= Math.floor((x + rad) / TREG); tx++) {

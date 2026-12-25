@@ -125,7 +125,7 @@
       const h = G.heightAt(x, z); drop = L.level - h;
       if (h < G.SEA + 0.2 || drop > 45 || (i > 30 && h > pts[pts.length - 1][1] + 0.1)) break;
     }
-    if (pts.length > 4) {
+    if (pts.length > 4 && !(G.riversNear(L.x, L.z, L.R + 30).some((r) => r.lake === L))) { // se dal lago nasce un fiume, l'acqua la disegna acque.js
       const pos = [], uvs = [], st = []; let dist = 0;
       for (let i = 0; i < pts.length; i++) {
         const p = pts[i], q = pts[Math.min(pts.length - 1, i + 1)], o = pts[Math.max(0, i - 1)];
@@ -192,7 +192,7 @@
     if (lv !== null && lv !== undefined && P.pos.y < lv + 0.6 && !G.creative()) { P.hurt(dt * 35, true); P.dmgFlash = 1; if (!F._lavaT || t - F._lavaT > 3) { F._lavaT = t; G.UI.toast('La lava brucia! Esci subito', 'warn'); } }
     // spruzzi ai piedi della cascata
     for (const o of F.lakes.values()) { const L = o.L; if (L.mist && Math.hypot(L.mist.x - px, L.mist.z - pz) < 80 && Math.random() < dt * 6) G.FX.burst(L.mist.x + (Math.random() - 0.5) * 2, L.mist.y + 0.2, L.mist.z + (Math.random() - 0.5) * 2, [0.9, 0.95, 1], 2, 1.6, { size: 1.3, g: 2 }); }
-    if (G.Audio && G.Audio.falls) { let k = 0; for (const o of F.lakes.values()) if (o.L.mist) k = Math.max(k, 1 - Math.hypot(o.L.mist.x - px, o.L.mist.z - pz) / 70); G.Audio.falls(Math.max(0, k)); }
+    if (G.Audio && G.Audio.falls) { let k = 0; for (const o of F.lakes.values()) if (o.L.mist) k = Math.max(k, 1 - Math.hypot(o.L.mist.x - px, o.L.mist.z - pz) / 70); G.Audio.falls(Math.max(0, k, (G.Acque && G.Acque.noise) || 0)); }
   };
   F.clear = function () {
     for (const o of F.lakes.values()) G.scene.remove(o.grp);

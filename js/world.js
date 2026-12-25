@@ -220,8 +220,7 @@
     for (let v = 0; v < 2; v++) addKind('pebbles' + v, [{ geo: M.pebbles(1600 + v), mat: MAT.pebble }], { near: 2 });
     for (let v = 0; v < 3; v++) addKind('cactus' + v, [{ geo: M.cactus(1700 + v), mat: MAT.cactus, shadow: true }], { near: 4 });
     addKind('reeds', [{ geo: M.cards(1.3, 1.9, 3, true), mat: MAT.reed }], { near: 2 });
-    addKind('grass', [{ geo: M.cards(1.15, 0.8, 3, true), mat: MAT.grass }], { near: 2 });
-    addKind('flowers', [{ geo: M.cards(1.0, 0.65, 2, true), mat: MAT.flowers }], { near: 2 });
+    if (G.Prato) G.Prato.init();
     const UWN = G.lowQ() ? 1 : 2; // fondale: sulle schede integrate solo attorno al giocatore
     addKind('seagrass', [{ geo: M.cards(1.0, 0.9, 3, true), mat: MAT.seagrass }], { near: UWN });
     for (let v = 0; v < 3; v++) addKind('cbranch' + v, [{ geo: M.coralBranch(800 + v), mat: MAT.coral }], { colors: true, near: UWN });
@@ -256,7 +255,7 @@
     const S = N + 3, H = new Float32Array(S * S);
     for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) H[j * S + i] = G.heightAt(x0 + (i - 1) * step, z0 + (j - 1) * step);
     const V = N + 1;
-    const pos = new Float32Array(V * V * 3), nor = new Float32Array(V * V * 3), uv = new Float32Array(V * V * 2), bio = new Float32Array(V * V * 4), bio2 = new Float32Array(V * V * 3), bw = [0, 0, 0, 0], bw2 = [0, 0];
+    const pos = new Float32Array(V * V * 3), nor = new Float32Array(V * V * 3), uv = new Float32Array(V * V * 2), bio = new Float32Array(V * V * 4), bio2 = new Float32Array(V * V * 4), bw = [0, 0, 0, 0], bw2 = [0, 0];
     for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) {
       const k = j * V + i, x = x0 + i * step, z = z0 + j * step, hh = H[(j + 1) * S + i + 1];
       pos[k * 3] = x; pos[k * 3 + 1] = hh; pos[k * 3 + 2] = z;
@@ -265,9 +264,10 @@
       nor[k * 3] = nx / l; nor[k * 3 + 1] = ny / l; nor[k * 3 + 2] = nz / l;
       uv[k * 2] = x * 0.22; uv[k * 2 + 1] = z * 0.22;
       G.biomeW(x, z, bw); bio[k * 4] = bw[0]; bio[k * 4 + 1] = bw[1]; bio[k * 4 + 2] = bw[2]; bio[k * 4 + 3] = bw[3];
-      G.biomeW2(x, z, bw2); bio2[k * 3] = bw2[0]; bio2[k * 3 + 1] = bw2[1];
+      G.biomeW2(x, z, bw2); bio2[k * 4] = bw2[0]; bio2[k * 4 + 1] = bw2[1];
+      { const rv = G.riverAt(x, z); if (rv) bio2[k * 4 + 3] = rv.L < 0.3 && rv.e > 0 ? 0 : G.clamp(1 - rv.e / 3.4, 0, 1); }
       // chiome degli alberi (per il sottobosco di muschio e i boschi lontani)
-      { const bf = [0.15, 1, 1, 0.75, 0, hh < 30 ? 0.65 : 0, hh < 26 ? 0.35 : 0, 0][G.biomeAt(x, z)] || 0; bio2[k * 3 + 2] = hh > 2.6 ? G.smooth(0.25, 0.75, G.nD(x * 0.012 + 50, z * 0.012) * 0.5 + 0.5) * bf : 0; }
+      { const bf = [0.15, 1, 1, 0.75, 0, hh < 30 ? 0.65 : 0, hh < 26 ? 0.35 : 0, 0][G.biomeAt(x, z)] || 0; bio2[k * 4 + 2] = hh > 2.6 ? G.smooth(0.25, 0.75, G.nD(x * 0.012 + 50, z * 0.012) * 0.5 + 0.5) * bf : 0; }
     }
     const idx = new Uint32Array(N * N * 6); let o = 0;
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * V + i, b = a + 1, c = a + V, d = c + 1; idx[o++] = a; idx[o++] = c; idx[o++] = b; idx[o++] = b; idx[o++] = c; idx[o++] = d; }
@@ -276,13 +276,13 @@
     g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     g.setAttribute('aBio', new THREE.BufferAttribute(bio, 4));
-    g.setAttribute('aBio2', new THREE.BufferAttribute(bio2, 3));
+    g.setAttribute('aBio2', new THREE.BufferAttribute(bio2, 4));
     g.setIndex(new THREE.BufferAttribute(idx, 1));
     g.computeBoundingSphere();
     const m = new THREE.Mesh(g, G.MAT.terrain);
     m.receiveShadow = true; m.castShadow = W.settings.shadows >= 2048;
     let minH = Infinity, maxH = -Infinity; for (const v of H) { if (v < minH) minH = v; if (v > maxH) maxH = v; }
-    return { mesh: m, minH, maxH };
+    return { mesh: m, minH, maxH, H, N, bio, bio2 };
   }
 
   /* ---------------- POPOLAMENTO ---------------- */
@@ -309,6 +309,8 @@
     // niente alberi e rocce dentro villaggi, fari e covi
     const poiNear = G.POI ? G.POI.near(x0 + C / 2, z0 + C / 2, C * 0.75 + 60).filter((p) => p.type !== 'relitto') : [];
     const clr = poiNear.length ? (x, z) => G.POI.clearAt(x, z) : () => 0;
+    const hasRiv = G.riversNear(x0 + C / 2, z0 + C / 2, C * 0.5).length > 0;
+    const riv = hasRiv ? (x, z, m) => { const r = G.riverAt(x, z); return !!r && r.e < m; } : () => false;
     if (ch.maxH > -1.5) {
       // alberi
       const TS = G.lowQ() ? 4.9 : 3.7; // vegetazione fitta: boschi e foreste molto più densi
@@ -317,7 +319,7 @@
         const r0 = G.hash2(cellX, cellZ, 1);
         const x = x0 + (gx + 0.15 + G.hash2(cellX, cellZ, 2) * 0.7) * TS, z = z0 + (gz + 0.15 + G.hash2(cellX, cellZ, 3) * 0.7) * TS;
         if (Math.hypot(x - 4, z - 6) < 9) continue; // radura di partenza
-        if (clr(x, z)) continue;
+        if (clr(x, z) || riv(x, z, 1.1)) continue;
         const h = G.heightAt(x, z); if (h < 0.9) continue;
         const nrm = G.normalAt(x, z); if (nrm[1] < 0.8) continue;
         const b = G.biomeAt(x, z), B = G.BIOME, hot = G.isHot(x, z);
@@ -357,6 +359,7 @@
         if (clr(x, z)) continue;
         const h = G.heightAt(x, z);
         const ry = G.hash2(cellX, cellZ, 14) * 6.28;
+        if (riv(x, z, 0.5)) continue; // i sassi del fiume si mettono a parte
         const bb = h > 0.5 ? G.biomeAt(x, z) : -1, BB = G.BIOME;
         const bushP = ([0.3, 0.22, 0.3, 0.32, 0, h < 22 ? 0.12 : 0, 0.04, 0][bb] || 0) * 1.6;
         const rockP = bb === BB.MONTAGNA ? 0.78 : bb === BB.DESERTO ? 0.86 : bb === BB.VULCANO ? 0.66 : bb === BB.NEVE ? 0.85 : 0.93;
@@ -383,28 +386,42 @@
           add(kind, `${cx},${cz},r,${gx},${gz}`, { m: matrix(x, h - (W.scanned ? 0.12 : 0.15) * s, z, ry, s, _n.set(nrm[0], nrm[1], nrm[2])) }, { type: 'rock', x, y: h, z, r: 0.95 * s, hp: Math.ceil(2 + s * 2), height: s * 0.9, size: s, solid: s > 0.7, ore: bb === BB.VULCANO ? 'ossidiana' : null });
         }
       }
-      // erba e fiori
-      if (grassD > 0) {
-        const GS = (G.lowQ() ? 1.3 : 1.12) / Math.sqrt(grassD); // erba molto più fitta
-        const n = Math.floor(C / GS);
+      // erba e fiori da raccogliere: i fili li disegna prato.js, qui c'è solo il punto dove prendere la fibra
+      if (grassD > 0 && G.Prato && ch.maxH > 2.3) {
+        const n = G.Prato.cells, N = ch.N, step = C / N, S = N + 3, H = ch.H;
         for (let gz = 0; gz < n; gz++) for (let gx = 0; gx < n; gx++) {
           const cellX = cx * 1000 + gx, cellZ = cz * 1000 + gz;
-          const x = x0 + (gx + G.hash2(cellX, cellZ, 21)) * GS, z = z0 + (gz + G.hash2(cellX, cellZ, 22)) * GS;
-          const h = G.heightAt(x, z);
-          if (h < 2.3 || h > 28) continue;
-          if (poiNear.length && clr(x, z) === 2) continue;
+          const [x, z] = G.Prato.cellPos(cx, cz, gx, gz);
+          const h = H[(Math.round((z - z0) / step) + 1) * S + Math.round((x - x0) / step) + 1];
+          if (h < 2.3 || h > 26) continue;
           const gb = G.biomeAt(x, z), GB = G.BIOME;
-          if (gb === GB.DESERTO || gb === GB.VULCANO || gb === GB.NEVE || (gb === GB.MONTAGNA && h > 24) || (gb !== GB.MONTAGNA && h > 20)) continue;
-          const dens = (G.nB(x * 0.03, z * 0.03) * 0.5 + 0.55) * (gb === GB.PIANURA ? 1.35 : gb === GB.MONTAGNA ? 0.55 : 1);
-          const r = G.hash2(cellX, cellZ, 23);
-          if (r > dens) continue;
-          const nrm = G.normalAt(x, z); if (nrm[1] < 0.82) continue;
-          // prati fioriti a chiazze
-          const fz = G.nB(x * 0.02 + 31, z * 0.02 - 7) * 0.5 + 0.5;
-          const flower = G.hash2(cellX, cellZ, 24) < (gb === GB.PIANURA ? 0.1 + fz * 0.22 : 0.04 + fz * 0.08);
-          const s = 0.7 + G.hash2(cellX, cellZ, 25) * 0.9;
-          const kind = flower ? 'flowers' : 'grass';
-          add(kind, `${cx},${cz},g,${gx},${gz}`, { m: matrix(x, h - 0.05, z, G.hash2(cellX, cellZ, 26) * 6.28, s) }, { type: 'grass', x, y: h, z, r: 0.45, hp: 1, height: 0.6, flower });
+          if (gb === GB.DESERTO || gb === GB.VULCANO || gb === GB.NEVE || (gb !== GB.MONTAGNA && h > 22)) continue;
+          if (G.hash2(cellX, cellZ, 23) > 0.75 || G.nB(x * 0.03, z * 0.03) < -0.5) continue;
+          if (riv(x, z, 0.8) || (poiNear.length && clr(x, z) === 2)) continue;
+          const id = `${cx},${cz},g,${gx},${gz}`; if (removed.has(id)) continue;
+          const flower = G.hash2(cellX, cellZ, 24) < 0.1;
+          ch.resources.push({ type: 'grass', x, y: h, z, r: 0.45, hp: 1, height: 0.5, flower, id, kind: 'grass', entry: null, chunk: ch });
+        }
+      }
+      // rive e letto dei fiumi: sassi, ciottoli, canne e felci
+      if (hasRiv) {
+        const FS = 2.1, fn = Math.floor(C / FS);
+        for (let gz = 0; gz < fn; gz++) for (let gx = 0; gx < fn; gx++) {
+          const cellX = cx * 1000 + gx + 150, cellZ = cz * 1000 + gz + 150;
+          const x = x0 + (gx + G.hash2(cellX, cellZ, 92)) * FS, z = z0 + (gz + G.hash2(cellX, cellZ, 93)) * FS;
+          const q = G.riverAt(x, z); if (!q || q.e > 3.2 || (q.L < 0.3 && q.e > 0)) continue;
+          const e = q.e, f = q.f, w = q.w, fallN = q.R.falls.some((F) => { const p = q.R.p[F.i]; return Math.hypot(p.x - x, p.z - z) < 7; });
+          const h = G.heightAt(x, z), a = G.hash2(cellX, cellZ, 94), v = G.hash2(cellX, cellZ, 95), ry = G.hash2(cellX, cellZ, 96) * 6.28, id = `${cx},${cz},f,${gx},${gz}`;
+          if (h < -1.2) continue;
+          // massi: ai lati, attorno alle cascate, qualcuno in mezzo alla corrente
+          const mass = fallN ? 0.55 : e > -0.9 && e < 0.7 ? 0.24 : e <= -0.9 ? 0.07 : 0.05;
+          if (a < mass && !(fallN && e < -w * 0.35)) {
+            const s2 = (fallN ? 0.55 + v * 1.0 : 0.28 + v * v * 0.75), kind = 'rock' + ((G.hash2(cellX, cellZ, 97) * W.VAR.rock) | 0);
+            add(kind, id, { m: matrix(x, h - 0.22 * s2, z, ry, s2) }, { type: 'rock', x, y: h, z, r: 0.95 * s2, hp: Math.ceil(2 + s2 * 2), height: s2 * 0.9, size: s2, solid: s2 > 0.6 });
+          } else if (a > 0.62 && e < 1.4) add('pebbles' + ((v * 2) | 0), id, { m: matrix(x, h - 0.03, z, ry, 0.8 + v * 1.1) });
+          else if (G.coldAt(x, z) > 0.5) continue;
+          else if (e > -0.35 && e < 0.8 && f < 0.2 && a > 0.3 && a < 0.52 && G.nB(x * 0.08 + 9, z * 0.08) > -0.05) add('reeds', id, { m: matrix(x, h - 0.05, z, ry, 0.55 + v * 0.45) }, { type: 'plant', sub: 'reed', x, y: h, z, r: 0.4, hp: 1, height: 1.2 });
+          else if (e > 0.7 && a > 0.24 && a < 0.42 && h > 2) add('fern' + ((v * 3) | 0), id, { m: matrix(x, h - 0.05, z, ry, 0.7 + v * 0.6) }, { type: 'plant', sub: 'fern', x, y: h, z, r: 0.6, hp: 1, height: 0.7 });
         }
       }
       // scogliere e speroni di roccia sui pendii ripidi vicino al mare
@@ -414,7 +431,7 @@
           const cellX = cx * 100 + gx + 80, cellZ = cz * 100 + gz + 80;
           if (G.hash2(cellX, cellZ, 71) > (G.climate(x0 + gx * KS, z0 + gz * KS).mt > 0.4 ? 0.8 : 0.45)) continue;
           const x = x0 + (gx + 0.2 + G.hash2(cellX, cellZ, 72) * 0.6) * KS, z = z0 + (gz + 0.2 + G.hash2(cellX, cellZ, 73) * 0.6) * KS;
-          if (Math.hypot(x - 4, z - 6) < 14 || clr(x, z)) continue;
+          if (Math.hypot(x - 4, z - 6) < 14 || clr(x, z) || riv(x, z, 6)) continue;
           const h = G.heightAt(x, z); if (h < -3 || h > 40) continue;
           const nrm = G.normalAt(x, z); if (nrm[1] > 0.86 || nrm[1] < 0.4) continue;
           const k = G.hash2(cellX, cellZ, 74) < 0.5 ? 0 : 1, info = W.cliffInfo[k];
@@ -433,7 +450,7 @@
         const r = G.hash2(cellX, cellZ, 51);
         if (r > 0.5) continue;
         const x = x0 + (gx + G.hash2(cellX, cellZ, 52)) * US, z = z0 + (gz + G.hash2(cellX, cellZ, 53)) * US;
-        if (clr(x, z)) continue;
+        if (clr(x, z) || riv(x, z, 0.6)) continue;
         const h = G.heightAt(x, z);
         if (h < 0.4 || h > 22) continue;
         const nrm = G.normalAt(x, z);
@@ -462,7 +479,7 @@
         const cellX = cx * 100 + gx + 60, cellZ = cz * 100 + gz + 60;
         const r = G.hash2(cellX, cellZ, 61);
         const x = x0 + (gx + 0.2 + G.hash2(cellX, cellZ, 62) * 0.6) * LS, z = z0 + (gz + 0.2 + G.hash2(cellX, cellZ, 63) * 0.6) * LS;
-        if (Math.hypot(x - 4, z - 6) < 9 || clr(x, z)) continue;
+        if (Math.hypot(x - 4, z - 6) < 9 || clr(x, z) || riv(x, z, 2)) continue;
         const h = G.heightAt(x, z), nrm = G.normalAt(x, z);
         if (nrm[1] < 0.9) continue;
         const ry = G.hash2(cellX, cellZ, 64) * 6.28, v = G.hash2(cellX, cellZ, 65);
@@ -493,7 +510,7 @@
         if (G.hash2(cellX, cellZ, 31) > 0.1) continue;
         const x = x0 + (gx + G.hash2(cellX, cellZ, 32)) * SS, z = z0 + (gz + G.hash2(cellX, cellZ, 33)) * SS;
         const h = G.heightAt(x, z);
-        if (h < -0.6 || h > 2.0) continue;
+        if (h < -0.6 || h > 2.0 || riv(x, z, 1.5)) continue;
         const star = G.hash2(cellX, cellZ, 34) < 0.4;
         const col = star ? [[1, 0.45, 0.2], [0.95, 0.3, 0.35], [0.9, 0.6, 0.25]][(G.hash2(cellX, cellZ, 35) * 3) | 0] : [1, 0.85 + G.hash2(cellX, cellZ, 36) * 0.15, 0.8];
         add(star ? 'starfish' : 'seashell', `${cx},${cz},s,${gx},${gz}`, { m: matrix(x, h, z, G.hash2(cellX, cellZ, 37) * 6.28, 0.8 + G.hash2(cellX, cellZ, 38) * 0.5), c: col }, { type: 'shell', x, y: h, z, r: 0.35, hp: 1, height: 0.2 });
@@ -533,7 +550,7 @@
   W.key = (cx, cz) => cx + ',' + cz;
   W.generate = function (cx, cz) {
     const t = buildTerrain(cx, cz);
-    const ch = { cx, cz, key: W.key(cx, cz), mesh: t.mesh, minH: t.minH, maxH: t.maxH, data: {}, resources: [], entities: [] };
+    const ch = { cx, cz, key: W.key(cx, cz), mesh: t.mesh, minH: t.minH, maxH: t.maxH, H: t.H, N: t.N, bio: t.bio, bio2: t.bio2, data: {}, resources: [], entities: [] };
     W.terrainGroup.add(t.mesh);
     populate(ch);
     if (G.Features) G.Features.chunk(ch);
@@ -687,8 +704,9 @@
     G.state.removed.add(res.id);
     if (!remote && G.Net && G.Net.on) G.Net.send({ t: 'rm', id: res.id });
     const ch = res.chunk, arr = ch.data[res.kind];
-    const i = arr.indexOf(res.entry); if (i >= 0) arr.splice(i, 1);
+    const i = arr ? arr.indexOf(res.entry) : -1; if (i >= 0) arr.splice(i, 1);
     const j = ch.resources.indexOf(res); if (j >= 0) ch.resources.splice(j, 1);
+    if (res.kind === 'grass') { if (G.Prato) G.Prato.mow(ch, res.id); return; }
     W.markDirty(res.kind, ch.cx, ch.cz);
   };
   // collisione orizzontale col giocatore (cerchi)

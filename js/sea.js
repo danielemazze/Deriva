@@ -66,6 +66,7 @@
     const m = new THREE.Mesh(ballGeo, ballMat); m.position.copy(from); m.castShadow = true; G.scene.add(m);
     S.balls.push({ m, pos: from.clone(), vel: v.clone(), owner, t: 0, src });
     G.FX.burst(from.x, from.y, from.z, [0.75, 0.72, 0.7], 16, 2.8, { size: 1.7 });
+    if (G.Part) { const l = v.length() || 1; G.Part.smoke(from.x, from.y, from.z, v.x / l, v.y / l, v.z / l, 22); for (let i = 0; i < 14; i++) G.Part.add({ k: 2, x: from.x, y: from.y, z: from.z, vx: v.x / l * 9 + (Math.random() - 0.5) * 5, vy: v.y / l * 9 + (Math.random() - 0.3) * 4, vz: v.z / l * 9 + (Math.random() - 0.5) * 5, life: 0.2 + Math.random() * 0.4, s0: 0.05, s1: 0.01, c: [12, 4.5, 0.8], a: 1, drag: 3, g: 3 }); }
     if (G.Audio) { const dist = from.distanceTo(G.Player.pos); G.Audio.cannon ? G.Audio.cannon(dist) : G.Audio.hit('stone'); }
   };
   S.fireBall = function (from, to, owner, spread) {

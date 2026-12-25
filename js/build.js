@@ -677,7 +677,7 @@
         } else p.cook.prog = 0;
         if (Math.random() < dt * 4) G.FX.burst(p.x, p.y + 0.6, p.z, [0.35, 0.33, 0.32], 1, 0.3, { g: -0.8, size: 2.5 });
       }
-      if (p.t === 'falo' && Math.random() < dt * 6) G.FX.burst(p.x + (Math.random() - 0.5) * 0.3, p.y + 0.4, p.z + (Math.random() - 0.5) * 0.3, [1.6, 0.6, 0.15], 1, 0.6, { g: -1.5, size: 0.5 });
+      if (p.t === 'falo' && !(G.Part && G.settings.fx !== false) && Math.random() < dt * 6) G.FX.burst(p.x + (Math.random() - 0.5) * 0.3, p.y + 0.4, p.z + (Math.random() - 0.5) * 0.3, [1.6, 0.6, 0.15], 1, 0.6, { g: -1.5, size: 0.5 });
     }
     B.updateLights(player, t);
   };

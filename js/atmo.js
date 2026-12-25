@@ -56,7 +56,7 @@
     G.scene.add(pts);
   }
   AT.update = function (dt, P, S) {
-    const on = !!(G.settings.shaders && G.started);
+    const on = !!((G.settings.shaders || (G.settings.fx !== false && !G.lowQ())) && G.started);
     if (!on) { if (pts) pts.visible = false; return; }
     if (!pts) init();
     pts.visible = true;

@@ -53,7 +53,7 @@
     pesce_cotto: { n: 'Pesce alla brace', d: '', cat: 'food', food: 15, water: 4 },
     tentacolo_crudo: { n: 'Tentacolo di Kraken', d: 'Gommoso e enorme. Cuocilo sul falò.', cat: 'food', food: 4, water: 2 },
     tentacolo_cotto: { n: 'Tentacolo alla brace', d: 'Un banchetto da marinai: sazia tantissimo.', cat: 'food', food: 35, water: 6 },
-    ciotola: { n: 'Ciotola', d: 'Clic destro sul mare per raccogliere acqua.', cat: 'res' },
+    ciotola: { n: 'Ciotola', d: 'Clic destro sul mare per raccogliere acqua salata; su un fiume o un laghetto l’acqua è già potabile.', cat: 'res' },
     ciotola_salata: { n: 'Acqua salata', d: 'Da bollire sul falò per renderla potabile.', cat: 'res' },
     ciotola_acqua: { n: 'Acqua potabile', d: 'Disseta molto.', cat: 'food', water: 38, ret: 'ciotola' },
     ascia: { n: 'Ascia di pietra', d: 'Abbatte gli alberi in pochi colpi.', cat: 'tool', stack: 1 },

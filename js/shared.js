@@ -6,6 +6,7 @@
    ========================================================== */
 (function () {
   const G = globalThis.G;
+  const wet = (x, z, e) => { const r = G.riverAt ? G.riverAt(x, z) : null; return !!r && r.e < e; }; // dentro un fiume (e = distanza dalla riva)
 
   G.PROTOCOL = 3;
   G.MAX_PLAYERS = 4;
@@ -44,7 +45,7 @@
     const push = (sp, x, z) => {
       const h = G.heightAt(x, z);
       const id = `${cx},${cz},${n++}`;
-      if (h < (sp === 'tartaruga' ? 0.15 : 1.0)) return;
+      if (h < (sp === 'tartaruga' ? 0.15 : 1.0) || wet(x, z, 0.4)) return;
       out.push({ id, sp, x, z, scale: (sp === 'tartaruga' ? 0.9 : 0.85) + G.hash2(cx * 31 + n, cz * 17 + n, 9) * 0.3, yaw: G.hash2(cx + n, cz - n, 3) * 6.28 });
     };
     const tries = near ? 14 : 6;
@@ -151,7 +152,7 @@
     a.speed += (want - a.speed) * Math.min(1, dt * 5); a.state = want ? 'walk' : 'idle'; a.target = null; a.timer = 1;
     if (a.speed > 0.01) {
       const nx = a.x + Math.sin(a.yaw) * a.speed * dt, nz = a.z + Math.cos(a.yaw) * a.speed * dt, nh = G.heightAt(nx, nz);
-      if (nh > 1.0 && !(blocks && blocks(nx, nh + 0.3, nz))) { a.x = nx; a.z = nz; } else a.speed = 0;
+      if (nh > 1.0 && (!wet(nx, nz, -1.2) || wet(a.x, a.z, -1.2)) && !(blocks && blocks(nx, nh + 0.3, nz))) { a.x = nx; a.z = nz; } else a.speed = 0;
     }
     return d;
   }
@@ -244,7 +245,7 @@
         const ang = Math.random() * 6.28, d = 3 + Math.random() * 9;
         const tx = a.x + Math.sin(ang) * d, tz = a.z + Math.cos(ang) * d;
         const th = G.heightAt(tx, tz);
-        const ok = def.peaceful ? th > -0.4 && th < 2.2 : def.sea || def.amph || def.human ? okAt(def, th) && Math.hypot(tx - a.home[0], tz - a.home[1]) < 18 : th > 1.6;
+        const ok = def.peaceful ? th > -0.4 && th < 2.2 : def.sea || def.amph || def.human ? okAt(def, th) && Math.hypot(tx - a.home[0], tz - a.home[1]) < 18 : th > 1.6 && !wet(tx, tz, 0.3);
         if (ok) { a.target = { x: tx, z: tz }; a.state = 'walk'; } else a.state = 'idle';
       } else { a.state = 'idle'; a.target = null; }
       a.timer = a.state === 'idle' ? 2 + Math.random() * 5 : 4 + Math.random() * 6;
@@ -259,7 +260,7 @@
     if (a.speed > 0.01) {
       const nx = a.x + Math.sin(a.yaw) * a.speed * dt, nz = a.z + Math.cos(a.yaw) * a.speed * dt;
       const nh = G.heightAt(nx, nz);
-      const ok = okAt(def, nh);
+      const ok = okAt(def, nh) && (def.sea || def.amph || !wet(nx, nz, -0.8) || wet(a.x, a.z, -0.8)); // gli animali di terra non entrano nei fiumi
       if (ok && (def.sea || !(blocks && blocks(nx, nh + 0.3, nz)))) { a.x = nx; a.z = nz; }
       else if (!a.prey) { a.yaw += Math.PI * (0.5 + Math.random() * 0.5); a.target = null; a.state = 'idle'; }
     }

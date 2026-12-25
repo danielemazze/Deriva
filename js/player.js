@@ -694,7 +694,10 @@
     if (P.boat && G.Boats.hatchUse(P)) return;
     if (G.Sea && P.boat && !P.helm && (!P.held() || P.held().id === 'munizioni' || !G.Build.isPlaceable(P.held().id)) && G.Sea.stationToggle(P)) return;
     if (G.FreeBoat && G.FreeBoat.cur && G.FreeBoat.tryPlace(P)) return;
+    // acqua dolce di fiumi e laghi: con la ciotola si raccoglie già potabile, a mani vuote si beve
+    if (id === 'ciotola' && P.aimFresh(4.5)) { P.take('ciotola', 1); P.give('ciotola_acqua', 1); if (G.Audio) G.Audio.splash(); return; }
     if (P.wantsInteract()) { P.interact(); return; }
+    if (!it && !P.boat && P.aimFresh(3)) { if (P.thirst > 99) { G.UI.toast('Non hai sete'); return; } if (performance.now() - (P._drinkT || 0) < 450) return; P._drinkT = performance.now(); P.thirst = Math.min(100, P.thirst + 9); if (G.Audio) G.Audio.eat(true); return; }
     if (tg && tg.kind === 'boat' && !G.Boats.isComplete(tg.boat)) { G.UI.openBoatBuild(tg.boat); return; }
     if (id === 'libro') { G.UI.openBook(); return; }
     if (id === 'mappa_tesoro') { G.Treasure.read(it); return; }
@@ -734,6 +737,13 @@
     return G.heightAt(x, z) < G.SEA - 0.2 ? { x, z, t } : null;
   }
   P.aimWater = aimWater;
+  P.aimFresh = function (max) {
+    if (!G.lakeLevelAt) return false;
+    if (P.swim) return G.lakeLevelAt(P.pos.x, P.pos.z) !== null;
+    P.lookDir(_dir); const o = P.cam.position; if (_dir.y >= -0.02) return false;
+    for (let t = 0.3; t <= max; t += 0.15) { const x = o.x + _dir.x * t, z = o.z + _dir.z * t, y = o.y + _dir.y * t, l = G.lakeLevelAt(x, z); if (l !== null && l > 0.25 && y <= l) return G.heightAt(x, z) < l - 0.05; if (y < G.heightAt(x, z)) return false; }
+    return false;
+  };
 
   /* ---------------- E: interagire ---------------- */
   // c'è qualcosa con cui interagire davanti? (allora il tasto destro interagisce invece di usare l'oggetto in mano)

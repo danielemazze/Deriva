@@ -84,6 +84,7 @@
   G.dyn = { scale: 1, acc: 0, n: 0, t: 0, lvl: 0, cool: 0, good: 0, lock: {}, base: null, cpuWarned: false };
   const LADDER = [
     { k: 'res', v: 0.85, msg: 'risoluzione all’85%' },
+    { k: 'grass', v: 0.6, msg: 'erba meno fitta' },
     { k: 'res', v: 0.72, msg: 'risoluzione al 72%' },
     { k: 'shadows', msg: 'ombre disattivate', need: () => (G.dyn.base || G.settings).shadows > 0 },
     { k: 'fx', msg: 'raggi di sole e occlusione disattivati', need: () => { const b = G.dyn.base || G.settings; return b.godrays || b.ao !== false; } },
@@ -94,12 +95,13 @@
     const S = G.settings, D = G.dyn;
     if (!D.base) D.base = { shadows: S.shadows, godrays: S.godrays, ao: S.ao, view: S.view };
     const B = D.base;
-    let scale = 1, sh = B.shadows, god = B.godrays, ao = B.ao, view = B.view;
+    let scale = 1, gk = 1, sh = B.shadows, god = B.godrays, ao = B.ao, view = B.view;
     for (let i = 0; i < lvl; i++) {
       const st = LADDER[i];
-      if (st.k === 'res') scale = st.v; else if (st.k === 'shadows') sh = 0; else if (st.k === 'fx') { god = false; ao = false; } else if (st.k === 'view') view = Math.max(2, B.view - 1);
+      if (st.k === 'res') scale = st.v; else if (st.k === 'grass') gk = st.v; else if (st.k === 'shadows') sh = 0; else if (st.k === 'fx') { god = false; ao = false; } else if (st.k === 'view') view = Math.max(2, B.view - 1);
     }
     const changed = [];
+    D.grassK = gk;
     if (scale !== D.scale) { D.scale = scale; resize(); }
     if (sh !== S.shadows) { S.shadows = sh; G.applySettings('shadows', true); }
     if (god !== S.godrays || ao !== S.ao) { S.godrays = god; S.ao = ao; }
@@ -245,6 +247,17 @@
   document.addEventListener('pointerlockerror', () => { if (G._lockTry && G._lockTry < 10 && G.started && !G.UI.open && !G.UI.menu) setTimeout(() => G.requestLock(), 250); });
 
   /* ---------------- MONDO ---------------- */
+  /* fiumi nei mondi già iniziati: quelli che passerebbero sopra le tue costruzioni non nascono.
+     La scelta si fa una volta sola e resta nel salvataggio (viaggia con gli oggetti rimossi, quindi vale anche in rete). */
+  G.rivLoad = function (builds, pl) {
+    const R = G.state.removed; G.rivOff = new Set();
+    if (!R.has('riv:1')) {
+      R.add('riv:1'); const pts = (builds || []).map((b) => [b.x, b.z]); if (pl && pl.pos) pts.push([pl.pos[0] !== undefined ? pl.pos[0] : pl.pos.x, pl.pos[2] !== undefined ? pl.pos[2] : pl.pos.z]);
+      const seen = new Set();
+      for (const [x, z] of pts) { if (!isFinite(x) || !isFinite(z)) continue; const k = Math.round(x / 6) + ',' + Math.round(z / 6); if (seen.has(k)) continue; seen.add(k); for (const r of G.riversNear(x, z, 12)) if (r.p.some((p) => Math.hypot(p.x - x, p.z - z) < p.w + 9)) R.add('riv:off:' + r.id); }
+    }
+    for (const id of R) if (typeof id === 'string' && id.startsWith('riv:off:')) G.rivOff.add(id.slice(8));
+  };
   function resetWorld(seed) {
     for (const ch of [...G.World.chunks.values()]) G.World.unload(ch);
     G.World.rebuild();
@@ -252,11 +265,13 @@
     if (G.Sea && G.Sea.station) G.Sea.stationLeave(null); if (G.Stealth) G.Stealth.reset();
     G.state = { removed: new Set(), chests: {}, ops: [] }; G.voiceGlobal = false; G.keepInv = false; if (G.Drops) G.Drops.clear(); if (G.Sea) G.Sea.clear(); if (G.Caves && G.Caves.resetHidden) G.Caves.resetHidden();
     if (G.POI) G.POI.reset();
+    if (G.Prato) G.Prato.clear();
     if (G.Structures && G.Structures.group) G.Structures.clear();
     if (G.MapUI) G.MapUI.reset();
     if (G.Combat) G.Combat.clear();
     if (G.Climate) { G.Climate.resetSites(); G.moonOffset = 0; }
     if (G.Features) G.Features.clear();
+    if (G.Acque) G.Acque.clear(); if (G.Part) G.Part.clear();
     if (G.Dig) G.Dig.reset();
     if (G.Pets) G.Pets.reset();
   }
@@ -287,6 +302,7 @@
     G.Player.fly = false;
     if (save) {
       G.state.removed = new Set(save.removed || []);
+      G.rivLoad(save.builds, save.player);
       G.state.killed = new Set(save.killed || []);
       G.state.chests = save.chests || {}; G.state.ops = save.ops || []; G.voiceGlobal = !!save.vg; G.keepInv = !!save.ki;
       G.time = save.time; G.Boats.wind.dir = save.wind || 0.6;
@@ -294,6 +310,7 @@
       if (G.Dig) G.Dig.load(save.digs);
       if (G.Pets) G.Pets.load(save.pets);
     } else {
+      G.state.removed.add('riv:1');
       if (G.Climate) G.Climate.reset(); G.time = 0.31; G.Player.inv = new Array(36).fill(null); G.Player.equip = [null, null, null, null]; G.Player.temp = 50; }
     G.Build.load(save ? save.builds : []);
     G.Boats.load(save ? save.boats : []);
@@ -336,6 +353,7 @@
     G.enemiesOff = snap.enemies === false; G.voiceGlobal = !!snap.vg; G.keepInv = !!snap.ki;
     resetWorld(snap.seed);
     G.state.removed = new Set(snap.removed || []);
+    G.rivLoad(snap.builds);
     G.state.killed = new Set(snap.killed || []);
     G.state.chests = snap.chests || {};
     G.Player.resetProgress(); G.Skills.load(null); G.Player.stamina = undefined; if (G.Mount) G.Mount.load(G.Player, null); G.Player.picked = {};
@@ -394,6 +412,7 @@
     sky = G.createSky(); scene.add(sky);
     water = G.createWater(S.waterSeg); waterScene.add(water);
     water.material.uniforms.tNormal.value = G.TEX.waterNormalT;
+    G.Luce.prepare();
     post = G.createPost(); G._post = post; G._water = water; G._waterScene = waterScene;
     G.UI.init();
     if (G.Cmd) G.Cmd.init();
@@ -495,7 +514,9 @@
       if (G.Crew) G.Crew.update(dt);
       if (G.Demo) G.Demo.uniforms();
       if (G.Caves) { G.Caves.updateHidden(dt, P); G.Caves.update(dt, P); }
+      if (G.Acque) G.Acque.update(dt, P, t);
       if (G.Features) G.Features.update(dt, P, t);
+      if (G.Part) G.Part.update(dt, P);
       if (G.Dig) G.Dig.update();
       G.FX.update(dt, P, t);
       G.UI.update(dt, t);
@@ -514,6 +535,7 @@
       camera.lookAt(0, 4, 0);
       G.Player.pos.set(camera.position.x, camera.position.y, camera.position.z);
       G.World.update(0, 0, 6);
+      if (G.Acque) G.Acque.update(dt, P, t);
       G.Boats.update(dt, t, { f: 0, t: 0 });
       G.Entities.update(dt, P, t);
       G.FX.update(dt, P, t);
@@ -521,6 +543,7 @@
     }
     G.shared.uCamPos.value.copy(camera.position);
     G.shared.uGrassDist.value = 30 + G.settings.view * 9;
+    { const c = G.shared.uCSh.value, wd = G.Boats ? G.Boats.wind.dir : 0, cl = su.uCloud.value, v = dt * (0.010 + 0.012 * G.shared.uWind.value); c.x = (c.x - Math.sin(wd) * v) % 1000; c.y = (c.y - Math.cos(wd) * v) % 1000; c.z = G.lowQ() ? 0 : 0.58 * S.day * G.smooth(0.05, 0.3, cl) * (1 - G.smooth(0.75, 1, cl)); c.w = 0.66 - cl * 0.3; }
     // ombre che seguono la camera, agganciate ai texel
     const ld = S.lightDir || S.sun;
     const half = sun.shadow.camera.right, texel = (half * 2) / Math.max(512, G.settings.shadows || 1024);
@@ -534,6 +557,7 @@
     G.fogDen = fogDen;
     const spyK = G.Combat ? G.Combat.zoom || 0 : 0; // attraverso la lente la foschia quasi sparisce
 
+    if (G.Prato) G.Prato.update(camera, P, dt);
     if (G.Atmo) G.Atmo.update(dt, P, S);
     if (G.noRender) return; // test: solo logica
     const TPV = P._tp && !(G.Sea && G.Sea.station) ? P._tp : null; let eyeP = null, eyeR = null;
@@ -561,10 +585,13 @@
     wu.uSSR.value = G.hiQ() && G.settings.godrays !== false ? 1 : 0;
     if (wu.uSSR.value) wu.uVP.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     const snap = 6; wu.uOffset.value.set(Math.round(camera.position.x / snap) * snap, Math.round(camera.position.z / snap) * snap);
-    renderer.setRenderTarget(rtB); renderer.setClearColor(0x000000, 1); renderer.clear(true, false, false);
+    // rtB parte dalla scena intera: sopra ci vanno mare, fiumi, cascate e particelle
+    post.copy.uniforms.t.value = rtA.texture; post.quad.material = post.copy; renderer.setRenderTarget(rtB); renderer.render(post.scene, post.cam);
     renderer.autoClear = false;
     renderer.render(waterScene, camera); mark('water');
     renderer.autoClear = true;
+    if (G.Part) G.Part.render(renderer, camera, S, rtA, rtB, fogDen);
+    if (G.Luce) G.Luce.render(renderer, camera, sun, S, rtA, rtB, P); mark('luce');
     // 3) post-processing: nebbia, raggi di sole, tonemapping
     const pu = post.post.uniforms;
     pu.tColor.value = rtB.texture; pu.tScene.value = rtA.texture; pu.tDepth.value = rtA.depthTexture;
