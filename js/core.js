@@ -82,14 +82,14 @@ G.PRESETS = {
   alta: { label: 'Alta', pixel: 1.0, shadows: 2048, godrays: true, view: 5, grass: 1.0, texSize: 1024, waterSeg: 280, fx: true, ao: true },
   ultra: { label: 'Ultra', pixel: 1.25, shadows: 4096, godrays: true, view: 6, grass: 1.4, texSize: 1024, waterSeg: 340, fx: true, ao: true },
 };
-G.VERSION = '1.23';
+G.VERSION = '1.24';
 // novità mostrate nella pagina principale (cambiano a ogni aggiornamento)
-G.NEWS = { v: '1.23', t: 'Erba e cascate', d: '25 dicembre 2026', items: [
-  ['fiore', 'Prato nuovo, filo per filo: tanti verdi diversi, il vento che lo muove, l’erba che si piega dove passi'],
-  ['goccia', 'Fiumi con cascate: si beve, la corrente trascina'],
-  ['luce', 'Raggi di luce tra gli alberi e bagliore su sole, fuochi e finestre'],
-  ['scintilla', 'Nebbia sotto le cascate, scintille dai fuochi, fumo dei cannoni'],
-  ['occhio', 'Luce volumetrica e bagliore si spengono in Impostazioni, Grafica'],
+G.NEWS = { v: '1.24', t: 'Rocce e cascate', d: '26 dicembre 2026', items: [
+  ['rombo', 'Rocce tutte nuove: granito, arenaria e basalto a seconda della zona, in gruppi naturali'],
+  ['piccone', 'I filoni di carbone, ferro, oro e ossidiana si vedono sulla roccia'],
+  ['goccia', 'Cascate con pareti di roccia ed edera, spruzzi, ombre e arcobaleno'],
+  ['fiore', 'Muschio, felci ed edera crescono sulle rocce dei boschi'],
+  ['stivale', 'Sulle rocce si può salire: seguono la loro forma vera'],
 ] };
 /* versione web (anche per telefono): stesso gioco, pubblicato su GitHub Pages */
 G.WEB_URL = 'danielemazze.github.io/Deriva';

@@ -154,8 +154,8 @@
         if (ms > 0.0) { float mf = nr > 0.01 ? rN3(vWPos * 46.0) : 0.5; col = mix(col, mix(vec3(0.026, 0.050, 0.010), vec3(0.105, 0.150, 0.028), nB * 0.5 + mf * 0.5), ms * 0.94); rRgh = mix(rRgh, 0.97, ms); rNor = normalize(mix(rNor, wn + (vec3(rN3(vWPos * 38.0), 0.5, rN3(vWPos * 38.0 + 9.0)) - 0.5) * 0.9 * nr, ms * 0.8)); }
         // minerali: filoni che si riconoscono da lontano
         if (rOre > 0.5) { vec3 op = vWPos * 1.9 + vec3(rN3(vWPos * 1.6), rN3(vWPos * 1.6 + 5.0), rN3(vWPos * 1.6 + 11.0)) * 1.5; float v1 = 1.0 - abs(rN3(op) * 2.0 - 1.0), sm = smoothstep(rOre > 3.5 ? 0.80 : 0.89, 0.95, v1 + (rc.a - 0.5) * 0.10), ng = smoothstep(0.70, 0.76, rN3(vWPos * 13.0)) * smoothstep(0.60, 0.88, v1), hl = smoothstep(0.60, 0.88, v1), oz = clamp(sm + ng, 0.0, 1.0), sp = nr > 0.01 ? rN3(vWPos * 60.0) : 0.5;
-          vec3 oc = rOre < 1.5 ? vec3(0.010, 0.010, 0.012) : rOre < 2.5 ? mix(vec3(0.17, 0.060, 0.026), vec3(0.36, 0.165, 0.075), sp) : rOre < 3.5 ? mix(vec3(0.95, 0.52, 0.09), vec3(1.0, 0.78, 0.30), sp) : vec3(0.006, 0.005, 0.009);
-          if (rOre > 1.5 && rOre < 2.5) col = mix(col, vec3(0.16, 0.070, 0.035), hl * 0.6); else if (rOre < 1.5) col *= 1.0 - 0.6 * hl; else if (rOre < 3.5) col = mix(col, vec3(0.75, 0.70, 0.62), hl * 0.55);
+          vec3 oc = rOre < 1.5 ? vec3(0.010, 0.010, 0.012) : rOre < 2.5 ? mix(vec3(0.115, 0.052, 0.030), vec3(0.235, 0.125, 0.072), sp) : rOre < 3.5 ? mix(vec3(0.95, 0.52, 0.09), vec3(1.0, 0.78, 0.30), sp) : vec3(0.006, 0.005, 0.009);
+          if (rOre > 1.5 && rOre < 2.5) col = mix(col, vec3(0.125, 0.068, 0.043), hl * 0.6); else if (rOre < 1.5) col *= 1.0 - 0.6 * hl; else if (rOre < 3.5) col = mix(col, vec3(0.75, 0.70, 0.62), hl * 0.55);
           col = mix(col, oc, oz); rRgh = mix(rRgh, rOre < 1.5 ? 0.22 : rOre < 2.5 ? 0.42 : rOre < 3.5 ? 0.24 : 0.06, oz); rMet = oz * (rOre > 1.5 && rOre < 3.5 ? 0.45 : 0.0); if (rOre > 2.5 && rOre < 3.5) rEm = vec3(0.30, 0.15, 0.02) * oz * uSunInt * (0.25 + 0.6 * step(0.7, sp)); rNor = normalize(rNor + (vec3(rN3(vWPos * 24.0), rN3(vWPos * 24.0 + 4.0), rN3(vWPos * 24.0 + 8.0)) - 0.5) * 1.1 * oz); ms *= 1.0 - oz; }
         // costa e fiumi: fascia bagnata scura, alghe dove arriva l'onda; pioggia
         float hy = vWPos.y - uWaterY + (nB - 0.5) * 0.5, sea = 1.0 - smoothstep(0.55, 1.35, hy), alg = (1.0 - smoothstep(0.10, 0.75, hy)) * smoothstep(0.30, 0.62, nA * 0.6 + nB * 0.4 + wn.y * 0.25) * step(0.5, 1.0 - rSnow);
@@ -199,11 +199,14 @@
     return [ty + (wet ? 4 : 0) + r * 0.89, (ore || 0) + Math.min(0.99, moss) * 0.89, gr + snow * 0.89];
   };
   const _e = new THREE.Euler(), _q = new THREE.Quaternion(), _t = new THREE.Quaternion(), _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _n = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
-  function put(x, z, s, ry, tk, sink) { // appoggiata alla pendenza e affondata quanto basta
+  function put(x, z, s, ry, tk, sink, I) { // appoggiata alla pendenza e affondata quanto basta
     const n = G.normalAt(x, z), h = G.heightAt(x, z), res = 1 - tk; _n.set(n[0] * tk, 1 - tk + n[1] * tk, n[2] * tk).normalize(); _q.setFromEuler(_e.set(0, ry, 0)).premultiply(_t.setFromUnitVectors(UP, _n));
-    const slope = Math.min(1.6, Math.hypot(n[0], n[2]) / Math.max(0.3, n[1])), y = h - (0.05 + (sink || 0)) * s - slope * res * s * 0.80; _m.compose(_p.set(x, y, z), _q, _s.set(s, s, s)); return { m: _m.toArray(new Float32Array(16)), y };
+    const slope = Math.min(1.6, Math.hypot(n[0], n[2]) / Math.max(0.3, n[1])), y0 = h - (0.05 + (sink || 0)) * s - slope * res * s * 0.35;
+    // giro della base: se da un lato il terreno scende più della roccia, la roccia affonda finché tocca ovunque
+    let gap = 0; for (let i = 0; i < 8; i++) { const a = i * 0.7854, R = s * (I ? Math.max(I.out[i * 3], I.out[AN + i * 3]) : 0.98); _p.set(Math.cos(a) * R, 0, Math.sin(a) * R).applyQuaternion(_q); const dx = _p.x, dz = _p.z; gap = Math.max(gap, y0 - (_n.x * dx + _n.z * dz) / Math.max(0.3, _n.y) - 0.10 * s - G.heightAt(x + dx, z + dz)); }
+    const y = y0 - Math.min(gap, 0.62 * s); _m.compose(_p.set(x, y, z), _q, _s.set(s, s, s)); return { m: _m.toArray(new Float32Array(16)), y, gap: gap / s };
   }
-  RC.entry = function (f, v, x, z, s, ry, o) { const e = put(x, z, s, ry, o.tk === undefined ? 0.55 : o.tk, o.sink); return { kind: RC.key(f, v), e: { m: e.m, s, c: RC.look(x, z, o.h, o.r, o.wet, o.oreI) }, y: e.y }; };
+  RC.entry = function (f, v, x, z, s, ry, o) { const e = put(x, z, s, ry, o.tk === undefined ? 0.55 : o.tk, o.sink, RC.info[RC.key(f, v)]); return { gap: e.gap, kind: RC.key(f, v), e: { m: e.m, s, c: RC.look(x, z, o.h, o.r, o.wet, o.oreI) }, y: e.y }; };
   RC.pebble = (x, z, r, s, ry, wet) => ({ m: put(x, z, s, ry, 0.95, 0.0).m, c: RC.look(x, z, G.heightAt(x, z), r, wet) });
 
   const PB = [0.15, 0.30, 0.28, 0.26, 0.24, 0.66, 0.46, 0.72], FW = [[0.55, 0.25, 0.17, 0.03], [0.48, 0.28, 0.20, 0.04], [0.55, 0.22, 0.20, 0.03], [0.50, 0.24, 0.20, 0.06], [0.14, 0.18, 0.46, 0.22], [0.16, 0.46, 0.20, 0.18], [0.32, 0.42, 0.14, 0.12], [0.14, 0.50, 0.06, 0.30]], SEA = [0.45, 0.38, 0.17, 0];
@@ -252,7 +255,7 @@
     for (const o of RC.chunk(ch.cx, ch.cz)) {
       if (o.f === 9) { add('pebbles' + o.v, o.id, RC.pebble(o.x, o.z, o.r, o.s, o.ry)); continue; }
       if (od && o.s < 2.2 && od.some((q) => Math.hypot(q[0] - o.x, q[1] - o.z) < 1.6 + o.s)) continue;
-      const obs = G.biomeAt(o.x, o.z) === VU, k = RC.entry(o.f, o.v, o.x, o.z, o.s, o.ry, { h: o.h, r: o.r, tk: o.tk, sink: o.sink, oreI: o.ore || (obs && o.r < 0.4 ? 4 : 0) }); add(k.kind, o.id, k.e, RC.res(k.kind, o.x, k.y, o.z, o.s, o.ry, k.e.m, o.ore, obs));
+      const obs = G.biomeAt(o.x, o.z) === VU, k = RC.entry(o.f, o.v, o.x, o.z, o.s, o.ry, { h: o.h, r: o.r, tk: o.tk, sink: o.sink, oreI: o.ore || (obs && o.r < 0.4 ? 4 : 0) }); if (k.gap > 0.66) continue; /* sul ciglio di un dirupo resterebbe sospesa */ add(k.kind, o.id, k.e, RC.res(k.kind, o.x, k.y, o.z, o.s, o.ry, k.e.m, o.ore, obs));
     }
   };
   // mondi già iniziati: le rocce che finirebbero dentro le tue costruzioni non nascono (si decide una volta sola)

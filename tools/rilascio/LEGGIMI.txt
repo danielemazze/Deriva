@@ -35,6 +35,22 @@ montagne con la neve. Il nome del bioma è accanto all'orologio.
 Nota: i biomi cambiano la forma del mondo, quindi un mondo creato con la
 versione precedente avrà isole diverse da come le ricordavi.
 
+NOVITÀ DELLA 1.24 «Rocce e cascate»
+- Rocce tutte nuove: massi, blocchi spaccati, lastre, speroni e ghiaia.
+  Granito in montagna, arenaria nel deserto, basalto sul vulcano; bagnate
+  sulla riva, con la neve sopra nelle zone fredde.
+- Stanno in gruppi naturali: di più su pendii, creste e coste.
+- Muschio, felci ed edera sulle rocce dei boschi.
+- I filoni di carbone, ferro, oro e ossidiana si vedono sulla pietra.
+  Per i massi e le vene serve sempre il piccone.
+- Sulle rocce si può salire: la collisione segue la forma vera.
+- Cascate: parete di roccia con edera e felci, acqua a fili, spruzzi,
+  ombre degli alberi, arcobaleno con il sole alle spalle. Di notte la
+  pozza e i funghi fanno una luce tenue.
+- Mondi già iniziati: le rocce sono in posti nuovi; quelle che cadrebbero
+  sulle tue costruzioni non nascono.
+- In partita con amici serve la stessa versione per tutti.
+
 NOVITÀ DELLA 1.23 «Erba e cascate»
 - Prato nuovo: ogni filo d'erba è vero, con la base scura e la terra
   scura sotto; i verdi cambiano da filo a filo. Il vento lo muove a
