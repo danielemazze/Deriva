@@ -13,7 +13,7 @@
     G.nC = G.makeNoise(seed + 202);
     G.nD = G.makeNoise(seed + 303);
     G.hCache = new Map();
-    VOLC.clear(); LAKES.clear(); CASTLES.clear(); RIV.clear(); G.rivOff = new Set(); G.rivNone = false;
+    VOLC.clear(); LAKES.clear(); CASTLES.clear(); RIV.clear(); G.rivOff = new Set(); G.rivNone = false; NODES.clear(); BIGL.clear(); G.natNone = false; G.natOff = new Set();
   };
 
   function fbm(n, x, z, oct) {
@@ -151,7 +151,7 @@
   };
   G.castleSites = function (x0, z0, size) { const out = []; for (let cz = Math.floor(z0 / CC); cz <= Math.floor((z0 + size) / CC); cz++) for (let cx = Math.floor(x0 / CC); cx <= Math.floor((x0 + size) / CC); cx++) { const C = castleSite(cx, cz); if (C && C.x >= x0 && C.x < x0 + size && C.z >= z0 && C.z < z0 + size) out.push(C); } return out; };
   // livello dell'acqua dolce nel punto (null se fuori dai laghi)
-  G.lakeLevelAt = function (x, z) { const n = G.lakeNear(x, z); if (!n || n.d > n.L.R * 1.12) return G._noRiv ? null : G.riverLevelAt(x, z); return n.L.level; };
+  G.lakeLevelAt = function (x, z) { if (!G._noRiv) { const b = G.bigLakeAt(x, z); if (b && b.t < 1.05) return b.L.level; } const n = G.lakeNear(x, z); if (!n || n.d > n.L.R * 1.12) return G._noRiv ? null : G.riverLevelAt(x, z); return n.L.level; };
   const _cl = { t: 0, w: 0, mt: 0 };
   G.climate = function (x, z, out) {
     out = out || _cl;
@@ -179,7 +179,7 @@
     return out;
   };
   G.heightAt = function (x, z) {
-    let h = baseHeight(x, z);
+    let h = baseHeight(x, z); if (!G._noRiv && !G.natNone) h = mountains(x, z, h);
     // altopiano del castello: la cima viene spianata, i fianchi raccordati dolcemente
     const cn = G.castleNear(x, z);
     if (cn) { const k = 1 - G.smooth(cn.C.R, cn.C.R2, cn.d); h = G.lerp(h, cn.C.level, k * k * (3 - 2 * k)); }
@@ -194,8 +194,71 @@
       const oa = Math.atan2(z - L.z, x - L.x), da = Math.abs(G.angleDiff ? G.angleDiff(oa, L.out) : 0);
       if (t > 0.85 && t < 1.6 && da < 0.12) h = Math.min(h, L.level - 0.5 + (t - 0.85) * 2);
     }
-    return G._noRiv ? h : carveRiver(x, z, h);
+    if (G._noRiv) return h;
+    const b = G.bigLakeAt(x, z); if (b) return carveLake(b, x, z, h);
+    return carveRiver(x, z, h);
   };
+
+  /* ---------- montagne vere e laghi grandi ----------
+     Si aggiungono sopra il terreno di prima. Una mappa a maglie di 16 m dice dove si può: vicino a villaggi, castelli,
+     fiumi, laghi e costruzioni dei mondi già iniziati il terreno resta com'era. */
+  const NM = 16, NODES = new Map(), NRAD = { village: 95, castello: 175, faro: 36, covo: 44, rovina: 40, miniera: 60, grotta: 72, accampamento: 40 };
+  function node(i, j) {
+    const k = i * 1048576 + j; let v = NODES.get(k); if (v !== undefined) return v; NODES.set(k, 0);
+    const x = i * NM, z = j * NM; v = G.smooth(140, 260, Math.hypot(x, z)); if (G.natOff.size && G.natOff.has(i + ':' + j)) v = 0;
+    if (v > 0) { const c = G.climate(x, z); if (c.mt < 0.03) v = 0; }
+    if (v > 0 && G.POI) for (const p of G.POI.near(x, z, 240)) { const r = NRAD[p.type]; if (r) v *= G.smooth(r, r + 55, Math.hypot(p.x - x, p.z - z)); }
+    if (v > 0) { const cn = G.castleNear(x, z); if (cn) v *= G.smooth(cn.C.R2 * 0.9, cn.C.R2 + 40, cn.d); }
+    if (v > 0) for (const L of G.lakes(x, z, 90)) v *= G.smooth(L.R * 1.7 + 4, L.R * 1.7 + 50, Math.hypot(L.x - x, L.z - z));
+    if (v > 0) for (const L of G.bigLakes(x, z, 170)) v *= G.smooth(L.R * 1.5, L.R * 1.5 + 60, Math.hypot(L.x - x, L.z - z));
+    if (v > 0 && !G.rivNone) { let m = 1e9; for (const R of G.riversNear(x, z, 66)) for (let q = 0; q < R.p.length; q += 2) { const p = R.p[q], d = Math.hypot(p.x - x, p.z - z) - p.w; if (d < m) m = d; } v *= G.smooth(20, 62, m); }
+    NODES.set(k, v); return v;
+  }
+  function natMask(x, z) { const u = x / NM, v = z / NM, i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, a = node(i, j), b = node(i + 1, j), c = node(i, j + 1), d = node(i + 1, j + 1); return (a + (b - a) * f) * (1 - g) + (c + (d - c) * f) * g; }
+  const rdg = (n, x, z) => { const v = 1 - Math.abs(n(x, z)); return v * v; };
+  // creste e canaloni (noise displacement a cinque scale): ogni scala lavora di più dove quella sopra è già alta, come fa l'erosione
+  function mountains(x, z, h) {
+    if (h < 3) return h; const mt = G.climate(x, z).mt; if (mt < 0.04) return h; const m = natMask(x, z) * G.smooth(0.04, 0.42, mt) * G.smooth(3, 17, h); if (m < 0.002) return h;
+    const wx = x + G.nB(x * 0.008 + 3, z * 0.008) * 26 + G.nC(x * 0.03, z * 0.03) * 5, wz = z + G.nC(x * 0.008 - 9, z * 0.008 + 4) * 26 + G.nB(x * 0.03 + 7, z * 0.03) * 5;
+    const a = rdg(G.nA, wx * 0.0072 + 31, wz * 0.0072), b = rdg(G.nD, wx * 0.0185 - 5, wz * 0.0185 + 8), c = rdg(G.nB, wx * 0.049, wz * 0.049 + 60), d = rdg(G.nC, wx * 0.115 + 14, wz * 0.115), e = G.nA(x * 0.31, z * 0.31);
+    let r = (a - 0.30) * 36 + (b - 0.36) * 16 * (0.35 + a) + (c - 0.4) * 5.2 * (0.25 + a * b * 1.8) + (d - 0.4) * 1.3 * (0.2 + b) + e * 0.35;
+    // bancate di roccia: gradoni sulle pareti
+    const y = h + r, st = 5.2 + 2.4 * G.nB(x * 0.004, z * 0.004 + 40), q = y / st + G.nC(x * 0.017, z * 0.017 + 11) * 0.45, fq = q - Math.floor(q), sh = (G.smooth(0.28, 0.80, fq) - fq) * st; r += sh * 0.80 * G.smooth(0.05, 0.4, G.nD(x * 0.012 + 70, z * 0.012) + 0.25);
+    // le cime già appuntite crescono poco, le spalle molto: massicci larghi, non guglie
+    if (r > 0) r *= 1.18 - 0.80 * G.smooth(20, 46, h); else r *= G.smooth(2, 16, h) * 0.75; return Math.max(h * 0.45 + 1.2, h + r * m);
+  }
+  const BL = 512, BIGL = new Map();
+  const lakeR = (L, a) => L.R * (1 + 0.20 * G.nB(Math.cos(a) * 1.25 + L.sd, Math.sin(a) * 1.25) + 0.09 * G.nC(Math.cos(a) * 3.1, Math.sin(a) * 3.1 + L.sd));
+  G.lakeRadius = lakeR;
+  function bigLake(cx, cz) {
+    const k = cx + ',' + cz; let L = BIGL.get(k); if (L !== undefined) return L; BIGL.set(k, null); L = null;
+    const o = G._noRiv, r = G.mulberry32(hashI(cx, cz, (G.seed | 0) + 7727)), x0 = cx * BL, z0 = cz * BL; if (r() > 0.80 && Math.hypot(x0 + BL / 2, z0 + BL / 2) > 700) return null;
+    const pois = G.POI ? G.POI.near(x0 + BL / 2, z0 + BL / 2, BL * 0.71 + 200) : []; const cand = [];
+    G._noRiv = true;
+    try { for (let i = 0; i < 170; i++) {
+      const x = x0 + 60 + r() * (BL - 120), z = z0 + 60 + r() * (BL - 120), R = (22 + r() * r() * 36) * (1 - i * 0.0018), sd = r() * 90; if (Math.hypot(x, z) < 120 + R) continue;
+      const h = G.heightAt(x, z); if (h < 3.0 || h > 34) continue; const b = G.biomeAt(x, z), B = G.BIOME; if (b === B.VULCANO || b === B.NEVE || (b === B.DESERTO && R > 32)) continue;
+      let lo = 1e9, hi = -1e9; for (let q = 0; q < 16; q++) { const a = q * 0.3927, g = G.heightAt(x + Math.cos(a) * R * 1.22, z + Math.sin(a) * R * 1.22); if (g < lo) lo = g; if (g > hi) hi = g; } if (lo < 2.3 || hi - lo > 6 + R * 0.28) continue;
+      if (pois.some((p) => Math.hypot(p.x - x, p.z - z) < R * 1.45 + (NRAD[p.type] || 24) * 0.72 + 4)) continue; if (G.volcanoNear(x, z) || G.volcanoNear(x + 90, z) || G.volcanoNear(x - 90, z)) continue;
+      const cn = G.castleNear(x, z); if (cn || G.lakes(x, z, 130).some((l) => Math.hypot(l.x - x, l.z - z) < R * 2 + 45)) continue;
+      // meglio se ha le montagne attorno: si specchiano
+      let mt = 0; for (let q = 0; q < 6; q++) mt = Math.max(mt, G.climate(x + Math.cos(q) * 110, z + Math.sin(q) * 110).mt); const sc = R * 0.16 - (hi - lo) * 0.45 + mt * 5 + r(); cand.push({ x, z, R, sd, sc, lo });
+    } } finally { G._noRiv = o; }
+    // i fiumi hanno la precedenza
+    cand.sort((a, b) => b.sc - a.sc); for (let q = 0; q < Math.min(14, cand.length) && !L; q++) { const best = cand[q]; if (!G.riversNear(best.x, best.z, best.R * 1.9 + 18).some((V) => V.p.some((p) => Math.hypot(p.x - best.x, p.z - best.z) < best.R * 1.42 + p.w + 7))) L = { id: 'lg:' + k, x: best.x, z: best.z, R: best.R, sd: best.sd, level: best.lo - 0.45, depth: 2.4 + best.R * 0.075 }; }
+    BIGL.set(k, L); return L;
+  }
+  G.natReset = () => { NODES.clear(); if (G.hCache && G.hCache.clear) G.hCache.clear(); };
+  G.bigLakes = function (x, z, rad) { const out = []; if (G.natNone) return out; for (let j = Math.floor((z - rad) / BL); j <= Math.floor((z + rad) / BL); j++) for (let i = Math.floor((x - rad) / BL); i <= Math.floor((x + rad) / BL); i++) { const L = bigLake(i, j); if (L && !G.natOff.has(L.id) && Math.hypot(L.x - x, L.z - z) < rad + L.R) out.push(L); } return out; };
+  G.lakeReady = (x, z) => BIGL.has(Math.floor(x / BL) + ',' + Math.floor(z / BL));
+  // dentro o vicino a un lago grande: t = 1 sulla riva
+  G.bigLakeAt = function (x, z) { if (G.natNone) return null; const L = bigLake(Math.floor(x / BL), Math.floor(z / BL)); if (!L || (G.natOff.size && G.natOff.has(L.id))) return null; const dx = x - L.x, dz = z - L.z, d = Math.hypot(dx, dz); if (d > L.R * 2.6) return null; const R = lakeR(L, Math.atan2(dz, dx)), t = d / R; return t < 1.95 ? { L, t, e: d - R } : null; };
+  function carveLake(b, x, z, h) {
+    const L = b.L, t = b.t; if (t < 1) { const q = 1 - t * t; return L.level - L.depth * Math.pow(q, 0.75) + G.nA(x * 0.4, z * 0.4) * 0.12 * q; }
+    const bank = L.level + 0.42 * G.smooth(0, 3.2, b.e) + 0.05 * G.nB(x * 0.5, z * 0.5) * G.smooth(0, 2, b.e); return bank + (h - bank) * G.smooth(1.06, 1.95, t);
+  }
+  // distanza dall'acqua dolce più vicina (negativa = dentro): fiumi, laghetti e laghi
+  G.wetEdge = function (x, z) { let e = 99; const r = G.riverAt(x, z); if (r) e = r.e; const b = G.bigLakeAt(x, z); if (b && b.e < e) e = b.e; const n = G.lakeNear(x, z); if (n && n.d - n.L.R * 1.08 < e) e = n.d - n.L.R * 1.08; return e; };
   // terreno com'era prima dei fiumi (villaggi, castelli e luoghi si scelgono su questo: restano dov'erano)
   G.dryHeight = function (x, z) { const o = G._noRiv; G._noRiv = true; const h = G.heightAt(x, z); G._noRiv = o; return h; };
 

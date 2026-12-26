@@ -214,8 +214,8 @@
   // elenco delle rocce di un chunk: non dipende dalla qualità grafica né da ciò che è già caricato
   RC.chunk = function (cx, cz) {
     const C = G.CHUNK, x0 = cx * C, z0 = cz * C, L = [], GS = 16, H = G.hash2, B = G.BIOME, mid = [x0 + C / 2, z0 + C / 2];
-    const poi = G.POI ? G.POI.near(mid[0], mid[1], C * 0.75 + 60).some((p) => p.type !== 'relitto') : false, tre = G.POI && G.POI.treasuresNear ? G.POI.treasuresNear(mid[0], mid[1], C) : [], rivs = G.riversNear(mid[0], mid[1], C * 0.6).length > 0;
-    const free = (x, z, r) => { if (Math.hypot(x - 4, z - 6) < 7 + r) return false; if (poi && (G.POI.clearAt(x, z) || (r > 0.6 && (G.POI.clearAt(x + r, z) || G.POI.clearAt(x - r, z) || G.POI.clearAt(x, z + r) || G.POI.clearAt(x, z - r))))) return false; for (const t of tre) if (Math.hypot(t.x - x, t.z - z) < r + 2.2) return false; if (rivs) { const q = G.riverAt(x, z); if (q && q.e < r * 1.1 + 0.35) return false; } return true; };
+    const poi = G.POI ? G.POI.near(mid[0], mid[1], C * 0.75 + 60).some((p) => p.type !== 'relitto') : false, tre = G.POI && G.POI.treasuresNear ? G.POI.treasuresNear(mid[0], mid[1], C) : [], rivs = G.riversNear(mid[0], mid[1], C * 0.6).length + G.bigLakes(mid[0], mid[1], C).length + G.lakes(mid[0], mid[1], C + 30).length > 0;
+    const free = (x, z, r) => { if (Math.hypot(x - 4, z - 6) < 7 + r) return false; if (poi && (G.POI.clearAt(x, z) || (r > 0.6 && (G.POI.clearAt(x + r, z) || G.POI.clearAt(x - r, z) || G.POI.clearAt(x, z + r) || G.POI.clearAt(x, z - r))))) return false; for (const t of tre) if (Math.hypot(t.x - x, t.z - z) < r + 2.2) return false; if (rivs && G.wetEdge(x, z) < r * 1.1 + 0.35) return false; return true; };
     const push = (id, f, v, x, z, s, ry, o) => { const h = G.heightAt(x, z); if (h < -30 || !free(x, z, s)) return; const ny = G.normalAt(x, z)[1]; if (ny < (s > 1.3 && f !== 9 ? 0.52 : 0.62)) return; /* sulle pareti a picco le rocce non stanno su */ L.push({ id, f, v, x, z, h, s, ry, tk: o.tk, sink: o.sink, r: o.r, ore: o.ore }); };
     const oreOf = (x, z, h, b, r) => (h > 6 && (b === B.MONTAGNA || b === B.NEVE || b === B.VULCANO || h > 18) ? ((h > 28 || b === B.VULCANO) && r < 0.14 ? 3 : r < 0.5 ? 2 : 1) : 0);
     for (let gz = 0; gz < C / GS; gz++) for (let gx = 0; gx < C / GS; gx++) {
@@ -307,5 +307,6 @@
     }
     for (const k in PL) { const o = PL[k]; if (!o) continue; o.m.count = o.n; o.m.instanceMatrix.needsUpdate = true; o.m.instanceColor.needsUpdate = true; }
   };
+  RC.meshes = () => (PL ? Object.values(PL).filter(Boolean).map((o) => o.m) : []);
   RC.clear = () => { lx = 1e9; oldSrc = null; };
 })();

@@ -111,7 +111,7 @@
     const seg = 48, R = L.R * 1.16;
     const g = new THREE.CircleGeometry(R, seg).rotateX(-Math.PI / 2); g.translate(L.x, L.level, L.z);
     const lake = new THREE.Mesh(g, lakeMat); lake.renderOrder = 3;
-    const grp = new THREE.Group(); grp.add(lake);
+    const grp = new THREE.Group(); if (!G.Laghi) grp.add(lake); // l'acqua dei laghi la disegna laghi.js
     // cascata: dal bordo più basso segue la discesa del terreno
     const pts = []; let x = L.x + Math.cos(L.out) * R * 0.95, z = L.z + Math.sin(L.out) * R * 0.95, dx = Math.cos(L.out), dz = Math.sin(L.out);
     let y = L.level, drop = 0;

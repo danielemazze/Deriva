@@ -24,7 +24,8 @@
     float gH(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
     float gN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(gH(i), gH(i+vec2(1,0)), f.x), mix(gH(i+vec2(0,1)), gH(i+vec2(1,1)), f.x), f.y); }
     // lush = umido (giungla), dry = prateria, can = sotto gli alberi, sec = siccità
-    vec3 gTone(vec2 p, float lush, float dry, float can, float sec){
+    // bx = montagna, freddo, cenere, deserto
+    vec3 gTone(vec2 p, float lush, float dry, float can, float sec, vec4 bx){
       float a = gN(p * 0.021), b = gN(p * 0.083 + 17.0), c = gN(p * 0.31 - 5.0);
       vec3 col = mix(vec3(0.030, 0.092, 0.014), vec3(0.072, 0.142, 0.022), smoothstep(0.25, 0.75, a * 0.6 + b * 0.4));
       col = mix(col, vec3(0.022, 0.088, 0.038), smoothstep(0.52, 0.82, b) * 0.8);              // verde bluastro
@@ -33,6 +34,11 @@
       col *= mix(vec3(1.0), vec3(0.62, 0.92, 0.62), lush);
       col = mix(col, col * vec3(1.22, 1.08, 0.78), dry * 0.4);
       col = mix(col, col * vec3(0.62, 0.78, 0.62), can * 0.7);
+      col = mix(col, mix(vec3(0.200, 0.158, 0.048), vec3(0.128, 0.132, 0.034), a) * (0.8 + 0.5 * c), smoothstep(0.45, 1.0, dry) * 0.55);  // prateria dorata
+      col = mix(col, mix(vec3(0.092, 0.100, 0.034), vec3(0.135, 0.098, 0.045), smoothstep(0.35, 0.7, b)), bx.x * 0.72);                      // pascolo d'alta quota
+      col = mix(col, vec3(0.235, 0.215, 0.150) * (0.75 + 0.5 * c), bx.y * 0.85);                                                            // erba gelata e secca
+      col = mix(col, vec3(0.300, 0.225, 0.100) * (0.75 + 0.5 * c), bx.w * 0.88);                                                            // ciuffi del deserto
+      col = mix(col, mix(vec3(0.034, 0.028, 0.022), vec3(0.120, 0.052, 0.024), smoothstep(0.55, 0.8, c)), smoothstep(0.02, 0.35, bx.z) * 0.9); // erba bruciata
       return mix(col, vec3(0.22, 0.17, 0.07), sec * 0.6);
     }
     vec4 gCell(highp sampler2D t, vec2 xz, vec4 gm){ // altezza (stessi triangoli del terreno), densità, taglia, toni
@@ -43,13 +49,15 @@
       vec2 yz = mix(mix(A.yz, B.yz, f.x), mix(C.yz, D.yz, f.x), f.y);
       return vec4(h, yz, A.w);
     }
-    vec3 gUnpack(float w){ float c = floor(w / 4096.0), d = floor((w - c * 4096.0) / 64.0), l = w - c * 4096.0 - d * 64.0; return vec3(l, d, c) / 63.0; }`;
+    // 24 bit: umido, prateria, chiome, montagna (0-15), freddo (0-15), cenere e deserto (0-3)
+    void gUnpack(float w, out vec3 b, out vec4 bx){ int v = int(w + 0.5); b = vec3(v & 15, (v >> 4) & 15, (v >> 8) & 15) / 15.0; bx = vec4(float((v >> 12) & 15) / 15.0, float((v >> 16) & 15) / 15.0, float((v >> 20) & 3) / 3.0, float((v >> 22) & 3) / 3.0); }
+    float gBio(highp sampler2D t, vec2 xz, vec4 gm){ int n = int(gm.y); ivec2 a = ivec2(floor(xz / gm.x)) % n; a += n * ivec2(lessThan(a, ivec2(0))); return texelFetch(t, a, 0).w; }`;
 
   /* ---------------- materiale dei fili ---------------- */
   function bladeMat(flower) {
     const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.62, metalness: 0 });
     m.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, U, { uTime: G.shared.uTime, uWind: G.shared.uWind, uDry: G.shared.uDry, uWet: G.shared.uWet, uCSh: G.shared.uCSh });
+      Object.assign(sh.uniforms, U, { uTime: G.shared.uTime, uWind: G.shared.uWind, uDry: G.shared.uDry, uWet: G.shared.uWet, uCSh: G.shared.uCSh }, G.Ombre.U);
       sh.uniforms.tTile = m.userData.tTile; sh.uniforms.uN = m.userData.uN;
       sh.vertexShader = `
         uniform highp sampler2D tGM, tTile; uniform vec4 uGM; uniform float uGDist, uTime, uWind, uDry; uniform int uN; uniform vec2 uWindDir; uniform vec4 uPush[4]; uniform vec3 uGCam;
@@ -65,24 +73,25 @@
           vec2 p0 = (tl.xy + r1.xy) * ${TILE.toFixed(1)};
           // ciuffi: i fili vicini si raccolgono attorno a un centro e se ne aprono verso l'esterno
           vec2 ci = floor(p0 / 0.62), cc = (ci + 0.2 + 0.6 * vec2(gH(ci), gH(ci + 31.7))) * 0.62; float ch = gH(ci + 7.7);
-          p0 = mix(p0, cc, ${flower ? '0.0' : '0.30 * r1.z'});
-          vec4 g = gCell(tGM, p0, uGM); vec3 bio = gUnpack(g.w);
+          vec4 g = gCell(tGM, p0, uGM); vec3 bio; vec4 bx; gUnpack(gBio(tGM, p0 + (r2.xy - 0.5) * 7.0, uGM), bio, bx); // ai confini i biomi si mescolano filo per filo
+          float sp = clamp(max(max(bx.y, bx.z * 1.4), bx.w) + bx.x * 0.35, 0.0, 1.0);
+          p0 = mix(p0, cc, ${flower ? '0.0' : 'mix(0.30, 0.74, sp) * sqrt(r1.z)'}); g.x = gCell(tGM, p0, uGM).x;
           float dist = distance(vec3(p0.x, g.x, p0.y), uGCam);
           float rank = (float(gB) + 0.5) / float(uN) * tl.w;             // posto in classifica: lontano restano solo i primi
           float dens = dist < 6.0 ? 1.0 : pow(6.0 / dist, 1.08);
           float vis = smoothstep(0.0, 0.12, dens * 1.12 - rank) * step(0.001, g.y);
           vis *= smoothstep(uGDist, uGDist * 0.72, dist);
-          ${flower ? `float fz = gN(p0 * 0.055 + 40.0) * 0.6 + gN(p0 * 0.21 + 9.0) * 0.4; vis *= step(r2.z, smoothstep(0.48, 0.82, fz) * g.y) * step(dist, uGDist * 0.8);`
-            : 'vis *= step(r2.z, g.y);'}
-          float dry1 = step(0.93, r2.x) , tall = step(0.965, r2.y);
+          ${flower ? `float fz = gN(p0 * 0.055 + 40.0) * 0.6 + gN(p0 * 0.21 + 9.0) * 0.4; vis *= step(r2.z, smoothstep(0.48, 0.82, fz) * g.y * (1.0 - 0.85 * bx.w) * (1.0 - 0.45 * bio.z) * (1.0 + 0.8 * bx.x)) * step(dist, uGDist * 0.8) * step(bx.y, 0.45) * step(bx.z, 0.2);`
+            : 'vis *= step(r2.z, g.y); vis *= step(gH(ci + 3.3), mix(1.0, 0.42, sp));'} // nei climi duri l'erba sta a ciuffi staccati
+          float dry1 = step(0.93 - 0.25 * max(bio.y * 0.6, sp), r2.x), tall = step(0.965 - 0.075 * smoothstep(0.5, 1.0, bio.y), r2.y);
           float bh = (0.30 + 0.32 * r1.z + 0.22 * ch) * g.z * (1.0 + tall * 0.55) * vis;
           float bw = (0.0090 + 0.0080 * r2.y) * inversesqrt(clamp(dens * mix(0.32, 1.0, uGM.w), 0.03, 1.0)) * mix(1.0, 1.25, step(40.0, dist)) * step(0.001, vis);
-          bw *= clamp(g.z, 0.45, 1.0);
+          bw *= clamp(g.z, 0.45, 1.0) * (1.0 + 0.85 * bio.x) * (1.0 - 0.28 * sp);
           bw = max(bw, dist * 0.00115) * step(0.001, vis);
           ${flower ? 'bh = (0.30 + 0.24 * r1.z) * (0.7 + 0.3 * g.z) * vis; bw = 0.005 * step(0.001, vis);' : ''}
           float ang = r1.z * 41.0 + r2.x * 6.2832; vec2 fd = vec2(sin(ang), cos(ang));
           vec2 outw = p0 - cc; outw /= max(length(outw), 0.05);
-          vec2 lean = mix(fd, outw, 0.5) * (${flower ? '0.10' : '0.16 + 0.42 * r2.z'});
+          vec2 lean = mix(fd, outw, mix(0.5, 0.85, sp)) * (${flower ? '0.10' : '(0.16 + 0.42 * r2.z) * (1.0 + 0.55 * bio.x + 0.5 * sp)'});
           // vento: raffiche larghe che corrono sul prato + tremolio di ogni filo
           vec2 wd = uWindDir; float wA = clamp(uWind, 0.0, 2.2);
           vec2 wp = p0 - wd * uTime * (1.6 + wA * 2.2);
@@ -108,14 +117,23 @@
           vec3 fN = normalize(cross(side, tang)); if (fN.y < 0.0) fN = -fN;
           vec3 gPos = vec3(p0.x, g.x - 0.02, p0.y) + cpos + side * wt;
           vec3 objectNormal = normalize(fN * 0.45 + side * position.x * 0.32 + vec3(0.0, 0.95, 0.0));
-          vec3 tone = gTone(p0, bio.x, bio.y, bio.z, uDry);
+          vec3 tone = gTone(p0, bio.x, bio.y, bio.z, uDry, bx);
           // ogni filo ha il suo verde: più giallo, più blu, più chiaro; qualcuno è secco
           float hv = r2.y; vec3 bc = tone * (0.72 + 0.62 * r1.x) * mix(vec3(1.0), hv < 0.5 ? vec3(1.32, 1.10, 0.62) : vec3(0.76, 1.0, 1.22), abs(hv - 0.5) * 1.5) * (0.86 + 0.28 * ch);
           bc = mix(bc, vec3(0.30, 0.235, 0.105) * (0.7 + 0.5 * r1.y), dry1 * 0.85);
           vRoot = bc * vec3(0.060, 0.070, 0.075) ; vTip = bc * mix(vec3(1.30, 1.42, 1.15), vec3(2.1, 1.75, 0.9), r2.z * r2.z * 0.6); vT = t; vFl = 0.0;
+          vTip = mix(vTip, vec3(0.46, 0.34, 0.13) * (0.8 + 0.4 * r1.y), tall * smoothstep(0.35, 0.9, bio.y) * 0.9);   // spighe nella prateria
+          vTip = mix(vTip, vec3(0.62, 0.66, 0.70), smoothstep(0.35, 0.9, bx.y) * (0.35 + 0.5 * r1.x));               // brina
+          vTip = mix(vTip, vec3(0.42, 0.075, 0.018), smoothstep(0.2, 0.8, bx.z) * step(0.90, r1.x));                // punte ancora calde
           ${flower ? `{
             float kind = gH(floor(p0 / 5.5) + 3.0) * 0.65 + r2.x * 0.35; float cen = step(5.5, aPet);
             vec3 pc = kind < 0.24 ? vec3(0.86, 0.85, 0.78) : kind < 0.42 ? vec3(0.95, 0.62, 0.04) : kind < 0.58 ? vec3(0.78, 0.055, 0.03) : kind < 0.75 ? vec3(0.26, 0.13, 0.62) : vec3(0.88, 0.36, 0.56);
+            // fiori diversi per bioma: papaveri e margherite, genziane d'alta quota, corolle tropicali, fiori di sottobosco
+            if (bx.x > 0.45) pc = kind < 0.36 ? vec3(0.07, 0.10, 0.72) : kind < 0.60 ? vec3(0.88, 0.88, 0.84) : kind < 0.80 ? vec3(0.42, 0.10, 0.60) : vec3(0.92, 0.70, 0.08);
+            else if (bio.x > 0.45) pc = kind < 0.40 ? vec3(0.95, 0.20, 0.02) : kind < 0.62 ? vec3(0.85, 0.03, 0.30) : kind < 0.82 ? vec3(0.95, 0.50, 0.03) : vec3(0.92, 0.86, 0.80);
+            else if (bx.w > 0.4) pc = kind < 0.5 ? vec3(0.95, 0.72, 0.06) : vec3(0.90, 0.30, 0.52);
+            else if (bio.y > 0.65) pc = kind < 0.45 ? vec3(0.80, 0.045, 0.02) : kind < 0.75 ? vec3(0.90, 0.88, 0.80) : vec3(0.16, 0.20, 0.72);
+            else if (bio.z > 0.45) pc = kind < 0.6 ? vec3(0.88, 0.90, 0.88) : vec3(0.40, 0.22, 0.78);
             if (aPet > -0.5) {
               vec3 topP = vec3(lean.x * len, len * (1.0 - 0.26 * bend), lean.y * len); vec3 up = normalize(vec3(lean.x * 0.9, 1.0, lean.y * 0.9) + vec3(fd.x, 0.0, fd.y) * 0.35);
               vec3 e1 = normalize(cross(up, vec3(0.31, 0.0, 0.95))), e2 = cross(up, e1); float sz = (0.018 + 0.016 * r1.y) * vis * (1.0 + step(18.0, dist) * 0.8);
@@ -134,8 +152,10 @@
           #if NUM_DIR_LIGHTS > 0
           { // la luce passa attraverso i fili guardando verso il sole
             vec3 Vw = normalize(vWP - cameraPosition); float tr = pow(max(dot(Vw, uGSun), 0.0), 3.0) * 0.9 + 0.16;
-            reflectedLight.directDiffuse += directLight.color * vTip * vec3(0.85, 1.2, 0.45) * tr * vT * vT * (1.0 - vFl * 0.6) * RECIPROCAL_PI * 1.5;
-            float cs = cloudSh(vWP.xz); reflectedLight.directDiffuse *= cs; reflectedLight.directSpecular *= cs; }
+            reflectedLight.directDiffuse += directLight.color * vTip * vec3(0.85, 1.2, 0.45) * tr * vT * vT * (1.0 - vFl) * RECIPROCAL_PI * 1.5;
+            // petali: la luce entra e li accende del loro colore (subsurface scattering)
+            reflectedLight.directDiffuse += directLight.color * vFl * (pow(vTip, vec3(1.25)) * 1.25 + vRoot * 0.25) * (0.30 + 2.6 * tr) * (1.0 - 0.55 * smoothstep(0.4, 1.0, max(dot(normalize(vNormal), directLight.direction), 0.0))) * RECIPROCAL_PI;
+            float cs = cloudSh(vWP.xz) * mountSh(vWP); reflectedLight.directDiffuse *= cs; reflectedLight.directSpecular *= cs; }
           #endif
           { float ao = vFl > 0.5 ? 1.0 : 0.10 + 0.90 * smoothstep(0.0, 0.75, vT); reflectedLight.directSpecular *= ao * vT; reflectedLight.indirectSpecular *= ao * vT; reflectedLight.indirectDiffuse *= ao; reflectedLight.directDiffuse *= mix(ao, 1.0, 0.35); }`);
     };
@@ -178,6 +198,7 @@
   // posto (fisso) di ogni ciuffo raccoglibile
   PR.GS = GS; PR.cells = Math.floor(G.CHUNK / GS);
   PR.cellPos = (cx, cz, gx, gz) => [cx * G.CHUNK + (gx + G.hash2(cx * 1000 + gx, cz * 1000 + gz, 21)) * GS, cz * G.CHUNK + (gz + G.hash2(cx * 1000 + gx, cz * 1000 + gz, 22)) * GS];
+  const _bw = [0, 0, 0, 0];
   function field(ch) {
     // densità e altezza dell'erba sui vertici del terreno del blocco
     if (ch.gf) return ch.gf;
@@ -188,12 +209,15 @@
     for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
       const x = x0 + i * 2 * step, z = z0 + j * 2 * step, h = H[(Math.min(N, j * 2) + 1) * S + Math.min(N, i * 2) + 1], o = j * M + i;
       if (h < 1.6 || h > 32) continue;
-      const b = G.biomeAt(x, z); if (b === B.DESERTO || b === B.VULCANO || b === B.NEVE) continue;
+      const b = G.biomeAt(x, z); 
       let d = G.smooth(-0.95, -0.55, G.nB(x * 0.03, z * 0.03)) * (0.82 + 0.18 * G.smooth(-0.5, 0.1, G.nC(x * 0.11, z * 0.11)));
       let q = 0.72 + 0.42 * G.nB(x * 0.017 + 60, z * 0.017) + 0.22 * G.nC(x * 0.06, z * 0.06);
-      if (b === B.PIANURA) q *= 1.18; else if (b === B.MONTAGNA) { q *= 0.7; d *= 1 - G.smooth(20, 29, h); } else { d *= 1 - G.smooth(18, 26, h); if (b === B.GIUNGLA || b === B.PLUVIALE) q *= 1.12; }
+      if (b === B.DESERTO) { d = 0.62 * G.smooth(0.05, 0.42, G.nB(x * 0.045 + 8, z * 0.045)) * (1 - G.smooth(20, 26, h)); q *= 0.78; }
+      else if (b === B.NEVE) { d = 0.60 * G.smooth(-0.15, 0.30, G.nC(x * 0.06, z * 0.06 + 12)) * (1 - G.smooth(18, 25, h)); q *= 0.70; }
+      else if (b === B.VULCANO) { d = 0.55 * G.smooth(-0.05, 0.35, G.nB(x * 0.05, z * 0.05 + 30)) * (1 - G.smooth(16, 24, h)); q *= 0.52; }
+      else if (b === B.PIANURA) { G.biomeW(x, z, _bw); q *= 1.12 + 0.34 * G.smooth(0.5, 1, _bw[2]); } else if (b === B.MONTAGNA) { q *= 0.66; d *= 1 - G.smooth(20, 29, h); } else { d *= 1 - G.smooth(18, 26, h); if (b === B.GIUNGLA || b === B.PLUVIALE) q *= 1.22; else q *= 0.92; }
       if (poi.length) { const c = G.POI.clearAt(x, z); if (c === 2) d = 0; else if (c === 1) { q *= 0.82; d *= 0.95; } }
-      cD[o] = Math.max(0, d); cZ[o] = Math.max(0.5, Math.min(1.5, q));
+      cD[o] = Math.max(0, d); cZ[o] = Math.max(0.36, Math.min(1.75, q));
     }
     const bio2 = ch.bio2;
     for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) {
@@ -225,7 +249,8 @@
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const k = j * V + i, o = ((oz + j) * side + ox + i) * 4;
       A[o] = H[(j + 1) * S + i + 1]; A[o + 1] = D[k]; A[o + 2] = Z[k];
-      A[o + 3] = Math.floor(G.clamp(b1[k * 4 + 1], 0, 1) * 63) + Math.floor(G.clamp(b1[k * 4 + 2], 0, 1) * 63) * 64 + Math.floor(G.clamp(b2[k * 4 + 2], 0, 1) * 63) * 4096;
+const q4 = (v, m) => Math.round(G.clamp(v, 0, 1) * m);
+      A[o + 3] = q4(b1[k * 4 + 1], 15) + q4(b1[k * 4 + 2], 15) * 16 + q4(b2[k * 4 + 2], 15) * 256 + q4(b1[k * 4 + 3], 15) * 4096 + q4(b2[k * 4], 15) * 65536 + q4(b2[k * 4 + 1] * 2.2, 3) * 1048576 + q4(b1[k * 4], 3) * 4194304;
     }
     // il più alto valore di densità di ogni mattonella (quelle vuote non si disegnano)
     const per = N / (G.CHUNK / TILE);

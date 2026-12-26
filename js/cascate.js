@@ -12,13 +12,13 @@
   const C = (G.Cascate = { map: new Map() });
   const v4 = (n) => Array.from({ length: n }, () => new THREE.Vector4());
   // dati condivisi con acqua, luce e particelle: mappa delle ombre e cascate più vicine
-  C.S = { tSh: { value: null }, uSM: { value: new THREE.Matrix4() }, uShOn: { value: 0 }, uShPx: { value: 1 / 2048 }, uFl: { value: v4(4) }, uFd: { value: v4(4) }, uFN: { value: 0 }, uDark: { value: 0 } };
-  C.GLSL = `
+  C.S = { tSh: { value: null }, uSM: { value: new THREE.Matrix4() }, uShOn: { value: 0 }, uShPx: { value: 1 / 2048 }, uFl: { value: v4(4) }, uFd: { value: v4(4) }, uFN: { value: 0 }, uDark: { value: 0 }, tMS: G.Ombre.U.tMS, uMS: G.Ombre.U.uMS };
+  C.GLSL = G.Ombre.GLSL + `
     uniform sampler2D tSh; uniform mat4 uSM; uniform float uShOn, uShPx, uDark; uniform vec4 uFl[4]; uniform vec4 uFd[4]; uniform int uFN;
     float upk(vec4 v){ return dot(v, vec4(255.0/256.0/16777216.0, 255.0/256.0/65536.0, 255.0/65536.0, 255.0/256.0)); }
-    float shd(vec3 p){ if (uShOn < 0.5) return 1.0; vec4 c = uSM * vec4(p, 1.0); vec3 s = c.xyz / c.w; if (s.x < 0.0 || s.x > 1.0 || s.y < 0.0 || s.y > 1.0 || s.z > 1.0) return 1.0;
+    float shd(vec3 p){ float ms = mountSh(p); if (uShOn < 0.5 || ms < 0.01) return ms; vec4 c = uSM * vec4(p, 1.0); vec3 s = c.xyz / c.w; if (s.x < 0.0 || s.x > 1.0 || s.y < 0.0 || s.y > 1.0 || s.z > 1.0) return ms;
       float o = uShPx * 1.6, z = s.z - 0.0012, r = 0.0;
-      r += step(z, upk(texture2D(tSh, s.xy + vec2(-o, -0.4 * o)))); r += step(z, upk(texture2D(tSh, s.xy + vec2(0.4 * o, -o)))); r += step(z, upk(texture2D(tSh, s.xy + vec2(o, 0.4 * o)))); r += step(z, upk(texture2D(tSh, s.xy + vec2(-0.4 * o, o)))); return r * 0.25; }`;
+      r += step(z, upk(texture2D(tSh, s.xy + vec2(-o, -0.4 * o)))); r += step(z, upk(texture2D(tSh, s.xy + vec2(0.4 * o, -o)))); r += step(z, upk(texture2D(tSh, s.xy + vec2(o, 0.4 * o)))); r += step(z, upk(texture2D(tSh, s.xy + vec2(-0.4 * o, o)))); return r * 0.25 * ms; }`;
   // chiamata a ogni fotogramma prima di disegnare l'acqua
   C.share = function (sun, S, cam) {
     const u = C.S, on = sun.castShadow && sun.shadow.map; u.uShOn.value = on ? 1 : 0; u.tSh.value = on ? sun.shadow.map.texture : null; if (on) { u.uSM.value.copy(sun.shadow.matrix); u.uShPx.value = 1 / sun.shadow.mapSize.x; }

@@ -6,7 +6,7 @@
    ========================================================== */
 (function () {
   const G = globalThis.G;
-  const wet = (x, z, e) => { const r = G.riverAt ? G.riverAt(x, z) : null; return !!r && r.e < e; }; // dentro un fiume (e = distanza dalla riva)
+  const wet = (x, z, e) => (G.wetEdge ? G.wetEdge(x, z) < e : false); // dentro un fiume (e = distanza dalla riva)
 
   G.PROTOCOL = 3;
   G.MAX_PLAYERS = 4;

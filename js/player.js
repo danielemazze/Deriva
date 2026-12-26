@@ -662,8 +662,9 @@
     const grp = new THREE.Group();
     if (info.scanMat) { const m1 = new THREE.Mesh(info.trunk, info.scanMat); m1.castShadow = true; grp.add(m1); }
     else {
-      const m1 = new THREE.Mesh(info.trunk, G.MAT.barkFor ? G.MAT.barkFor(info.leafTex) : G.MAT.bark), m2 = new THREE.Mesh(info.leaves, G.MAT.leaves[info.leafTex]);
-      m1.castShadow = m2.castShadow = true; grp.add(m1, m2);
+      const m1 = new THREE.Mesh(info.trunk, G.MAT.barkFor ? G.MAT.barkFor(info.leafTex) : G.MAT.bark), m2 = info.leaves ? new THREE.InstancedMesh(info.leaves, G.MAT.leaves[info.leafTex], 1) : null;
+      m1.castShadow = true; grp.add(m1);
+      if (m2) { const c = res.entry.c || [1, 1, 1]; m2.setMatrixAt(0, new THREE.Matrix4()); m2.setColorAt(0, new THREE.Color(1, 1, 1)); m2.instanceColor.array.set(c); m2.frustumCulled = false; m2.castShadow = true; grp.add(m2); }
     }
     const e = res.entry; const s = e.s;
     grp.position.set(res.x, res.y, res.z); grp.scale.setScalar(s);
@@ -676,11 +677,11 @@
       if (done) { G.FX.burst(res.x + Math.sin(away) * res.height * 0.5, res.y + 0.5, res.z + Math.cos(away) * res.height * 0.5, [0.35, 0.5, 0.2], 30, 4); G.scene.remove(pivot); if (G.Audio) G.Audio.thud(); }
     } });
     if (G.Audio) G.Audio.creak();
-    const logs = res.sub === 'pine' ? 4 : res.sub === 'palm' ? 3 : 3;
+    const logs = res.sub === 'gigante' ? 7 : res.sub === 'pine' ? 4 : res.sub === 'secco' ? 1 : 3;
     P.give('tronco', logs + ((Math.random() * 2) | 0));
     P.give('bastone', 1 + ((Math.random() * 2) | 0));
     if (res.sub === 'palm') P.give('cocco', 1 + ((Math.random() * 3) | 0));
-    else P.give('foglie', 2 + ((Math.random() * 3) | 0));
+    else if (res.sub !== 'secco') P.give('foglie', 2 + ((Math.random() * 3) | 0));
   }
 
   /* ---------------- AZIONE SECONDARIA (usare) ---------------- */

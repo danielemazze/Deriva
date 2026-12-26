@@ -27,18 +27,20 @@
     // cortecce diverse per pino e betulla (texture ambientCG)
     const barkOf = (k) => { const a = G.ACG && G.ACG.on && G.ACG.tex[k]; if (!a) return MAT.bark; for (const t of [a.map, a.normal, a.rough]) if (t) t.repeat.set(1, 1.2); return G.patch(std({ map: a.map, normalMap: a.normal, roughnessMap: a.rough, normalScale: new THREE.Vector2(1.4, 1.4), vertexColors: true, roughness: 1 }), { wind: treeWind, key: k }); };
     MAT.barkPine = barkOf('barkPine'); MAT.barkBirch = barkOf('barkBirch');
-    MAT.barkFor = (leafTex) => (leafTex === 'frond' ? MAT.palmBark : leafTex === 'pine' ? MAT.barkPine : leafTex === 'leavesBirch' ? MAT.barkBirch : MAT.bark);
+    MAT.barkFor = (leafTex) => (leafTex === 'frond' ? MAT.palmBark : leafTex === 'pine' ? MAT.barkPine : leafTex === 'leavesBirch' ? MAT.barkBirch : leafTex === 'secco' ? MAT.secco : MAT.bark);
+    MAT.secco = G.patch(std({ map: ph('bark', TEX.barkT.map), normalMap: ph('barkN', TEX.barkT.normal), normalScale: new THREE.Vector2(1.8, 1.8), vertexColors: true, roughness: 0.96 }), { key: 'secco' });
     MAT.palmBark = G.patch(std({ map: TEX.palmBarkT.map, normalMap: TEX.palmBarkT.normal, vertexColors: true, roughness: 0.92 }), { wind: treeWind, key: 'pbark' });
     MAT.leaves = {};
     for (const k of ['leavesOak', 'leavesBirch', 'pine', 'frond']) {
       const photo = k === 'leavesOak' ? PH.leaves1 : k === 'leavesBirch' ? PH.leaves0 : null;
-      const map = photo || TEX[k + 'T'];
-      const m = G.patch(std({ map, normalMap: k === 'leavesOak' ? PH.leaves1N : k === 'leavesBirch' ? PH.leaves0N : k === 'pine' && G.ACG && G.ACG.cards.pine ? G.ACG.cards.pine.normal : null, alphaTest: 0.45, side: THREE.DoubleSide, vertexColors: true, roughness: 0.82 }), { wind: Object.assign({ flutter: k === 'frond' ? 0.004 : 0.008 }, treeWind), backShade: true, key: 'leaf' + k });
+      const ab = k === 'pine' && !G.lowQ() && G.ACG && G.ACG.cards.abete ? G.ACG.cards.abete : null, map = ab ? ab.map : photo || TEX[k + 'T'];
+      const m = G.patch(std({ map, normalMap: k === 'leavesOak' ? PH.leaves1N : k === 'leavesBirch' ? PH.leaves0N : k === 'pine' && !ab && G.ACG && G.ACG.cards.pine ? G.ACG.cards.pine.normal : null, alphaTest: 0.45, side: THREE.DoubleSide, vertexColors: true, roughness: 0.82 }), { wind: Object.assign({ flutter: k === 'frond' ? 0.004 : 0.008 }, treeWind), backShade: true, key: 'leaf' + k });
       m.userData.depth = leafDepth(map);
-      MAT.leaves[k] = m;
+      MAT.leaves[k] = G.Alberi.leafMat(m);
     }
     const bushC = G.ACG && G.ACG.on && G.ACG.cards.bush;
     MAT.bushLeaves = G.patch(std({ map: bushC ? bushC.map : ph('leaves1', TEX.leavesOakT), normalMap: bushC ? bushC.normal : null, alphaTest: 0.45, side: THREE.DoubleSide, vertexColors: true, roughness: 0.85 }), { wind: { amp: 0.05, freq: 1.4, mode: 'tip', flutter: 0.01 }, backShade: true, key: 'bush' });
+    G.Alberi.leafMat(MAT.bushLeaves);
     MAT.bushLeaves.userData.depth = leafDepth(bushC ? bushC.map : ph('leaves1', TEX.leavesOakT));
     MAT.berries = G.patch(std({ vertexColors: true, roughness: 0.4 }), { wind: { amp: 0.05, freq: 1.4, mode: 'tip' }, key: 'berry' });
     MAT.grass = G.patch(std({ map: TEX.grassCardT, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1 }), { wind: { amp: 0.32, freq: 1.7, mode: 'tip' }, fadeDist: true, key: 'grass' });
@@ -153,7 +155,7 @@
       im.count = 0; im.frustumCulled = true;
       im.castShadow = !!p.shadow && (k.split ? lod < 2 : !lod); im.receiveShadow = true;
       if (p.mat.userData.depth) im.customDepthMaterial = p.mat.userData.depth;
-      if (k.opts.colors) im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(16 * 3), 3);
+      if (k.opts.colors && !p.plain) im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(16 * 3), 3);
       W.scene.add(im);
       c.meshes.push(im);
     }
@@ -168,15 +170,16 @@
     W.treeInfo = {};
     const tree = (key, model) => {
       const leafMat = MAT.leaves[model.leafTex];
-      addKind(key, [{ geo: model.trunk, lod: model.trunkLod, mat: MAT.barkFor(model.leafTex), shadow: true }, { geo: model.leaves, lod: model.leavesLod, mat: leafMat, shadow: true }], { split: G.lowQ() });
+      const parts = [{ geo: model.trunk, lod: model.trunkLod, mat: MAT.barkFor(model.leafTex), shadow: true, plain: model.leafTex !== 'secco' }]; if (model.leaves) parts.push({ geo: model.leaves, lod: model.leavesLod, mat: leafMat, shadow: true });
+      addKind(key, parts, { split: G.lowQ(), colors: true });
       W.treeInfo[key] = model;
     };
     for (let v = 0; v < W.VAR.oak; v++) tree('oak' + v, M.oak(100 + v));
     for (let v = 0; v < W.VAR.birch; v++) tree('birch' + v, M.oak(200 + v, true));
-    for (let v = 0; v < W.VAR.pine; v++) tree('pine' + v, M.pine(300 + v));
+    G.Alberi.init(tree);
     for (let v = 0; v < W.VAR.palm; v++) tree('palm' + v, M.palm(400 + v));
-    for (let v = 0; v < 3; v++) { const b = M.bush(500 + v, false); addKind('bush' + v, [{ geo: b.leaves, mat: MAT.bushLeaves, shadow: true }], { near: 3 }); }
-    for (let v = 0; v < 2; v++) { const b = M.bush(600 + v, true); addKind('berry' + v, [{ geo: b.leaves, mat: MAT.bushLeaves, shadow: true }, { geo: b.props, mat: MAT.berries }], { near: 3 }); }
+    for (let v = 0; v < 3; v++) { const b = M.bush(500 + v, false); addKind('bush' + v, [{ geo: b.leaves, mat: MAT.bushLeaves, shadow: true }], { near: 3, colors: true }); }
+    for (let v = 0; v < 2; v++) { const b = M.bush(600 + v, true); addKind('berry' + v, [{ geo: b.leaves, mat: MAT.bushLeaves, shadow: true }, { geo: b.props, mat: MAT.berries, plain: true }], { near: 3, colors: true }); }
     const SC = G.SCAN;
     // modello scansionato normalizzato: lato orizzontale più lungo = "span" metri
     const scan = (name, span) => {
@@ -205,6 +208,7 @@
     for (let v = 0; v < 3 && !SC; v++) addKind('drift' + v, [{ geo: M.driftwood(1500 + v), mat: MAT.drift, shadow: true }], { near: 3 });
     for (let v = 0; v < 3; v++) addKind('cactus' + v, [{ geo: M.cactus(1700 + v), mat: MAT.cactus, shadow: true }], { near: 4 });
     addKind('reeds', [{ geo: M.cards(1.3, 1.9, 3, true), mat: MAT.reed }], { near: 2 });
+    G.Alberi.initSmall(addKind);
     if (G.Prato) G.Prato.init();
     const UWN = G.lowQ() ? 1 : 2; // fondale: sulle schede integrate solo attorno al giocatore
     addKind('seagrass', [{ geo: M.cards(1.0, 0.9, 3, true), mat: MAT.seagrass }], { near: UWN });
@@ -250,9 +254,10 @@
       uv[k * 2] = x * 0.22; uv[k * 2 + 1] = z * 0.22;
       G.biomeW(x, z, bw); bio[k * 4] = bw[0]; bio[k * 4 + 1] = bw[1]; bio[k * 4 + 2] = bw[2]; bio[k * 4 + 3] = bw[3];
       G.biomeW2(x, z, bw2); bio2[k * 4] = bw2[0]; bio2[k * 4 + 1] = bw2[1];
+      { const lk = G.bigLakeAt(x, z); if (lk) bio2[k * 4 + 3] = G.clamp(1 - lk.e / 3.0, 0, 1); }
       { const rv = G.riverAt(x, z); if (rv) bio2[k * 4 + 3] = rv.L < 0.3 && rv.e > 0 ? 0 : G.clamp(1 - rv.e / 3.4, 0, 1); }
       // chiome degli alberi (per il sottobosco di muschio e i boschi lontani)
-      { const bf = [0.15, 1, 1, 0.75, 0, hh < 30 ? 0.65 : 0, hh < 26 ? 0.35 : 0, 0][G.biomeAt(x, z)] || 0; bio2[k * 4 + 2] = hh > 2.6 ? G.smooth(0.25, 0.75, G.nD(x * 0.012 + 50, z * 0.012) * 0.5 + 0.5) * bf : 0; }
+      { const bf = [0.15, 1, 1, 0.75, 0, hh < 30 ? 0.65 : 0, hh < 26 ? 0.35 : 0, 0][G.biomeAt(x, z)] || 0; bio2[k * 4 + 2] = hh > 2.6 ? G.Alberi.canopy(x, z, G.biomeAt(x, z), G.smooth(0.25, 0.75, G.nD(x * 0.012 + 50, z * 0.012) * 0.5 + 0.5) * bf) : 0; }
     }
     const idx = new Uint32Array(N * N * 6); let o = 0;
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * V + i, b = a + 1, c = a + V, d = c + 1; idx[o++] = a; idx[o++] = c; idx[o++] = b; idx[o++] = b; idx[o++] = c; idx[o++] = d; }
@@ -294,46 +299,15 @@
     // niente alberi e rocce dentro villaggi, fari e covi
     const poiNear = G.POI ? G.POI.near(x0 + C / 2, z0 + C / 2, C * 0.75 + 60).filter((p) => p.type !== 'relitto') : [];
     const clr = poiNear.length ? (x, z) => G.POI.clearAt(x, z) : () => 0;
-    const hasRiv = G.riversNear(x0 + C / 2, z0 + C / 2, C * 0.5).length > 0;
-    const riv = hasRiv ? (x, z, m) => { const r = G.riverAt(x, z); return !!r && r.e < m; } : () => false;
+    const hasRiv = G.riversNear(x0 + C / 2, z0 + C / 2, C * 0.5).length > 0, hasLake = G.bigLakes(x0 + C / 2, z0 + C / 2, C * 0.75 + 40).length + G.lakes(x0 + C / 2, z0 + C / 2, C + 30).length > 0;
+    const riv = hasRiv || hasLake ? (x, z, m) => G.wetEdge(x, z) < m : () => false;
     if (ch.maxH > -1.5) {
       // alberi
       const TS = G.lowQ() ? 4.9 : 3.7; // vegetazione fitta: boschi e foreste molto più densi
       for (let gz = 0; gz < C / TS; gz++) for (let gx = 0; gx < C / TS; gx++) {
-        const cellX = cx * 100 + gx, cellZ = cz * 100 + gz;
-        const r0 = G.hash2(cellX, cellZ, 1);
-        const x = x0 + (gx + 0.15 + G.hash2(cellX, cellZ, 2) * 0.7) * TS, z = z0 + (gz + 0.15 + G.hash2(cellX, cellZ, 3) * 0.7) * TS;
-        if (Math.hypot(x - 4, z - 6) < 9) continue; // radura di partenza
-        if (clr(x, z) || riv(x, z, 1.1)) continue;
-        const h = G.heightAt(x, z); if (h < 0.9) continue;
-        const nrm = G.normalAt(x, z); if (nrm[1] < 0.8) continue;
-        const b = G.biomeAt(x, z), B = G.BIOME, hot = G.isHot(x, z);
-        const forest = G.nD(x * 0.012 + 50, z * 0.012) * 0.5 + 0.5;
-        const v4 = G.hash2(cellX, cellZ, 4), v5 = G.hash2(cellX, cellZ, 5);
-        const pick = (k) => k + ((v4 * W.VAR[k]) | 0);
-        let kind = null, big = 1;
-        if (h < 3.2) { if (b !== B.NEVE && b !== B.VULCANO && r0 < (b === B.DESERTO ? 0.12 : hot ? 0.55 : 0.1)) kind = pick('palm'); }
-        else {
-          // densità e specie per bioma
-          const P = Math.min(0.97, ([0.07, 0.7 * (0.5 + forest), 0.95, 0.66 * (0.65 + forest * 0.7), 0.05, h < 30 ? 0.48 * (0.55 + forest) : 0, h < 26 ? 0.24 * (0.45 + forest) : 0, 0][b] || 0) * (b === B.PIANURA ? 1.05 : 1.3) * (forest > 0.55 ? 1.25 : 1));
-          if (r0 < P) {
-            if (b === B.PIANURA) kind = v5 < 0.25 ? pick('birch') : v5 < 0.33 ? pick('pine') : pick('oak');
-            else if (b === B.FORESTA) { kind = forest > 0.62 ? (v5 < 0.62 ? pick('pine') : v5 < 0.78 ? pick('birch') : pick('oak')) : v5 < 0.28 ? pick('birch') : v5 < 0.4 ? pick('pine') : pick('oak'); if (kind.startsWith('pine') && forest > 0.62) big = 1.25 + G.hash2(cellX, cellZ, 9) * 0.35; }
-            else if (b === B.PLUVIALE) { kind = v5 < 0.15 ? pick('palm') : pick('oak'); if (kind.startsWith('oak')) big = 1.45 + G.hash2(cellX, cellZ, 9) * 0.6; }
-            else if (b === B.GIUNGLA) { kind = v5 < 0.5 ? pick('palm') : pick('oak'); if (kind.startsWith('oak')) big = 1.2 + G.hash2(cellX, cellZ, 9) * 0.5; }
-            else if (b === B.DESERTO) kind = W.scanned && v5 < 0.7 ? 'faretra0' : pick('palm');
-            else if (b === B.NEVE) kind = pick('pine');
-            else kind = v5 < 0.85 || h > 18 ? pick('pine') : pick('birch');
-          }
-        }
-        if (!kind) continue;
-        // età diverse: alberelli giovani, adulti, qualche gigante
-        const ag = G.hash2(cellX, cellZ, 8);
-        const s = (ag < 0.18 ? 0.42 + ag * 1.6 : ag > 0.93 ? 1.3 + (ag - 0.93) * 6 : 0.8 + G.hash2(cellX, cellZ, 6) * 0.45) * big;
-        const ry = G.hash2(cellX, cellZ, 7) * Math.PI * 2;
-        const info = W.treeInfo[kind];
-        const sub = kind.replace(/\d/, '');
-        add(kind, `${cx},${cz},t,${gx},${gz}`, { m: matrix(x, h - 0.05, z, ry, s), x, y: h, z, s, ry }, { type: 'tree', sub, x, y: h, z, r: info.radius * s, hp: sub === 'pine' ? 6 : 5, height: info.height * s, solid: true });
+        const t = G.Alberi.at(cx, cz, gx, gz, TS); if (!t || clr(t.x, t.z) || riv(t.x, t.z, t.kind[0] === 'g' ? 1.8 : 1.1)) continue;
+        const info = W.treeInfo[t.kind], sub = t.kind.replace(/\d/, '');
+        add(t.kind, `${cx},${cz},t,${gx},${gz}`, { m: matrix(t.x, t.h - 0.05, t.z, t.ry, t.s), c: t.c, x: t.x, y: t.h, z: t.z, s: t.s, ry: t.ry }, { type: 'tree', sub, x: t.x, y: t.h, z: t.z, r: info.radius * t.s, hp: sub === 'gigante' ? 9 : sub === 'secco' ? 3 : sub === 'pine' ? 6 : 5, height: info.height * t.s, solid: true });
       }
       // cespugli e rocce terrestri
       const BS = G.lowQ() ? 4.6 : 3.9;
@@ -356,10 +330,11 @@
           const berry = G.hash2(cellX, cellZ, 15) < 0.35;
           const kind = berry ? 'berry' + ((G.hash2(cellX, cellZ, 16) * 2) | 0) : 'bush' + ((G.hash2(cellX, cellZ, 16) * 3) | 0);
           const s = 0.8 + G.hash2(cellX, cellZ, 17) * 0.6;
-          add(kind, `${cx},${cz},b,${gx},${gz}`, { m: matrix(x, h - 0.1, z, ry, s) }, { type: 'bush', berry, x, y: h, z, r: 0.7 * s, hp: 1, height: 1.2 * s });
+          add(kind, `${cx},${cz},b,${gx},${gz}`, { m: matrix(x, h - 0.1, z, ry, s), c: G.Alberi.tint('bush', x, z, h, bb, G.hash2(cellX, cellZ, 75), G.hash2(cellX, cellZ, 76)) }, { type: 'bush', berry, x, y: h, z, r: 0.7 * s, hp: 1, height: 1.2 * s });
         }
       }
       G.Rocce.populate(ch, add);
+      G.Alberi.small(ch, add, clr, riv);
       // erba e fiori da raccogliere: i fili li disegna prato.js, qui c'è solo il punto dove prendere la fibra
       if (grassD > 0 && G.Prato && ch.maxH > 2.3) {
         const n = G.Prato.cells, N = ch.N, step = C / N, S = N + 3, H = ch.H;
@@ -532,7 +507,7 @@
       for (const im of c.meshes) {
         im.dispose();
         im.instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(c.cap * 16), 16);
-        if (k.opts.colors) im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(c.cap * 3), 3);
+        if (im.instanceColor) im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(c.cap * 3), 3);
       }
     }
     for (const im of c.meshes) {
@@ -577,29 +552,8 @@
         if (ch && ch.data[key] && ch.data[key].length && inR(ch)) chunks.push(ch);
       }
       if (k.split) { rebuildSplit(k, cellKey, chunks); continue; }
-      let n = 0; for (const ch of chunks) n += ch.data[key].length;
-      let c = k.cells.get(cellKey);
-      if (!n) { if (c) dropCell(k, cellKey); continue; }
-      c = cellMeshes(k, cellKey, wantLod(k, cellKey));
-      if (n > c.cap) {
-        c.cap = Math.ceil(n * 1.4) + 16;
-        for (const im of c.meshes) {
-          im.dispose();
-          im.instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(c.cap * 16), 16);
-          if (k.opts.colors) im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(c.cap * 3), 3);
-        }
-      }
-      const im0 = c.meshes[0], arr = im0.instanceMatrix.array, carr = im0.instanceColor ? im0.instanceColor.array : null;
-      let i = 0;
-      for (const ch of chunks) for (const e of ch.data[key]) {
-        arr.set(e.m, i * 16);
-        if (carr) { const cc = e.c || [1, 1, 1]; carr[i * 3] = cc[0]; carr[i * 3 + 1] = cc[1]; carr[i * 3 + 2] = cc[2]; }
-        i++;
-      }
-      for (const im of c.meshes) {
-        if (im !== im0) { im.instanceMatrix.array.set(arr.subarray(0, n * 16)); if (carr && im.instanceColor) im.instanceColor.array.set(carr.subarray(0, n * 3)); }
-        im.count = n; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
-      }
+      const list = []; for (const ch of chunks) for (const e of ch.data[key]) list.push(e);
+      fillCell(k, cellKey, list, wantLod(k, cellKey));
     }
     W.dirty.clear();
   };

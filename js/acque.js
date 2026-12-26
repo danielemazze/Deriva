@@ -10,6 +10,7 @@
   const G = globalThis.G;
   const A = (G.Acque = { map: new Map() });
   const V3 = THREE.Vector3;
+  let _U = null, _HD = ''; A.shader = () => { init(); return { U: _U, HD: _HD }; };
   let mat = null, fallMat = null, fallMat2 = null;
   const HEAD = `
     uniform sampler2D tScene, tDepth, tNormal; uniform vec2 uRes; uniform float uNear, uFar, uTime, uFogDen, uUnder, uSSR; uniform mat4 uVP;
@@ -25,7 +26,7 @@
     if (mat) return;
     const wu = G._water.material.uniforms, U = {};
     for (const k of ['tScene', 'tDepth', 'tNormal', 'uRes', 'uNear', 'uFar', 'uTime', 'uFogDen', 'uUnder', 'uSSR', 'uVP', 'uCam', 'uSunDir', 'uSunCol', 'uZen', 'uHor', 'uAmb']) U[k] = wu[k];
-    Object.assign(U, G.Cascate.S); const HD = HEAD + G.Cascate.GLSL;
+    Object.assign(U, G.Cascate.S); const HD = HEAD + G.Cascate.GLSL; _U = U; _HD = HD;
     mat = new THREE.ShaderMaterial({
       side: THREE.DoubleSide, depthTest: false, depthWrite: false, transparent: true, blending: THREE.NoBlending, uniforms: U,
       vertexShader: `attribute vec4 aF; attribute vec2 aT; attribute vec2 aK; uniform float uTime; varying vec4 vF; varying vec2 vTg; varying vec2 vK; varying vec3 vP; varying float vZ;

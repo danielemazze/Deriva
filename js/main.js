@@ -175,7 +175,7 @@
         scene.traverse((o) => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => (m.needsUpdate = true)); });
       }
       const half = S.shadows >= 4096 ? 80 : S.shadows >= 2048 ? 65 : 50;
-      const c = sun.shadow.camera; c.left = -half; c.right = half; c.top = half; c.bottom = -half; c.near = 1; c.far = 400; c.updateProjectionMatrix();
+      const c = sun.shadow.camera; c.left = -half; c.right = half; c.top = half; c.bottom = -half; c.near = 1; c.far = 400; c.updateProjectionMatrix(); sun.shadow.radius = 399 * 0.034 / (half * 2);
     }
     if (k === 'view' && G.World.settings) { G.World.settings.view = S.view; if (G.World.quality) { G.World.quality(); G.World._lodX = null; G.World._spX = null; } }
     if (k === 'volume' && G.Audio) G.Audio.setVolume(S.volume);
@@ -258,6 +258,17 @@
     }
     for (const id of R) if (typeof id === 'string' && id.startsWith('riv:off:')) G.rivOff.add(id.slice(8));
   };
+  /* montagne e laghi grandi nei mondi già iniziati: attorno alle tue costruzioni e ai tuoi scavi il terreno resta com'era.
+     Le maglie bloccate stanno negli oggetti rimossi, quindi valgono anche in rete. */
+  G.natLoad = function (builds, digs, pl) {
+    const R = G.state.removed; G.natOff = new Set();
+    if (!R.has('nat:1')) {
+      R.add('nat:1'); const pts = (builds || []).map((b) => [b.x, b.z]).concat((digs || []).map((d) => [d[0], d[2]])); if (pl && pl.pos) pts.push([pl.pos[0] !== undefined ? pl.pos[0] : pl.pos.x, pl.pos[2] !== undefined ? pl.pos[2] : pl.pos.z]);
+      const seen = new Set(); for (const [x, z] of pts) { if (!isFinite(x) || !isFinite(z)) continue; const i0 = Math.round(x / 16), j0 = Math.round(z / 16), k = i0 + ':' + j0; if (seen.has(k)) continue; seen.add(k); if (G.climate(x, z).mt > 0.005) for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) R.add('nat:m:' + (i0 + i) + ':' + (j0 + j)); for (const L of G.bigLakes(x, z, 60)) if (Math.hypot(L.x - x, L.z - z) < L.R * 2.4 + 14) R.add('nat:l:' + L.id); }
+    }
+    for (const id of R) if (typeof id === 'string' && id.startsWith('nat:')) { if (id[4] === 'm') G.natOff.add(id.slice(6)); else if (id[4] === 'l') G.natOff.add(id.slice(6)); }
+    if (G.natReset) G.natReset();
+  };
   function resetWorld(seed) {
     for (const ch of [...G.World.chunks.values()]) G.World.unload(ch);
     G.World.rebuild();
@@ -271,7 +282,7 @@
     if (G.Combat) G.Combat.clear();
     if (G.Climate) { G.Climate.resetSites(); G.moonOffset = 0; }
     if (G.Features) G.Features.clear();
-    if (G.Cascate) G.Cascate.clear(); if (G.Rocce) G.Rocce.clear(); if (G.Acque) G.Acque.clear(); if (G.Part) G.Part.clear();
+    G.Ombre.reset(); G.Laghi.clear(); if (G.Cascate) G.Cascate.clear(); if (G.Rocce) G.Rocce.clear(); if (G.Acque) G.Acque.clear(); if (G.Part) G.Part.clear();
     if (G.Dig) G.Dig.reset();
     if (G.Pets) G.Pets.reset();
   }
@@ -302,7 +313,7 @@
     G.Player.fly = false;
     if (save) {
       G.state.removed = new Set(save.removed || []);
-      G.rivLoad(save.builds, save.player); G.Rocce.load(save.builds);
+      G.rivLoad(save.builds, save.player); G.natLoad(save.builds, save.digs, save.player); G.Rocce.load(save.builds); G.Alberi.load(save.builds);
       G.state.killed = new Set(save.killed || []);
       G.state.chests = save.chests || {}; G.state.ops = save.ops || []; G.voiceGlobal = !!save.vg; G.keepInv = !!save.ki;
       G.time = save.time; G.Boats.wind.dir = save.wind || 0.6;
@@ -310,7 +321,7 @@
       if (G.Dig) G.Dig.load(save.digs);
       if (G.Pets) G.Pets.load(save.pets);
     } else {
-      G.state.removed.add('riv:1'); G.state.removed.add('roc:1');
+      G.state.removed.add('riv:1'); G.state.removed.add('nat:1'); G.state.removed.add('roc:1'); G.state.removed.add('alb:1');
       if (G.Climate) G.Climate.reset(); G.time = 0.31; G.Player.inv = new Array(36).fill(null); G.Player.equip = [null, null, null, null]; G.Player.temp = 50; }
     G.Build.load(save ? save.builds : []);
     G.Boats.load(save ? save.boats : []);
@@ -355,7 +366,8 @@
     G.state.removed = new Set(snap.removed || []);
     // chi ospita ha una versione senza fiumi: niente fiumi nemmeno per chi entra, così il terreno è uguale
     if (G.state.removed.has('riv:1')) G.rivLoad(snap.builds); else { G.rivOff = new Set(); G.rivNone = true; }
-    G.Rocce.load(snap.builds);
+    if (G.state.removed.has('nat:1')) G.natLoad(snap.builds, snap.digs); else { G.natNone = true; G.natReset(); }
+    G.Rocce.load(snap.builds); G.Alberi.load(snap.builds);
     G.state.killed = new Set(snap.killed || []);
     G.state.chests = snap.chests || {};
     G.Player.resetProgress(); G.Skills.load(null); G.Player.stamina = undefined; if (G.Mount) G.Mount.load(G.Player, null); G.Player.picked = {};
@@ -516,7 +528,7 @@
       if (G.Crew) G.Crew.update(dt);
       if (G.Demo) G.Demo.uniforms();
       if (G.Caves) { G.Caves.updateHidden(dt, P); G.Caves.update(dt, P); }
-      if (G.Acque) { G.Acque.update(dt, P, t); G.Cascate.update(dt, P); }
+      if (G.Acque) { G.Acque.update(dt, P, t); G.Cascate.update(dt, P); G.Laghi.update(dt, P); }
       if (G.Features) G.Features.update(dt, P, t);
       if (G.Part) G.Part.update(dt, P);
       if (G.Dig) G.Dig.update();
@@ -537,7 +549,7 @@
       camera.lookAt(0, 4, 0);
       G.Player.pos.set(camera.position.x, camera.position.y, camera.position.z);
       G.World.update(0, 0, 6);
-      if (G.Acque) { G.Acque.update(dt, P, t); G.Cascate.update(dt, P); }
+      if (G.Acque) { G.Acque.update(dt, P, t); G.Cascate.update(dt, P); G.Laghi.update(dt, P); }
       G.Boats.update(dt, t, { f: 0, t: 0 });
       G.Entities.update(dt, P, t);
       G.FX.update(dt, P, t);
@@ -559,6 +571,7 @@
     G.fogDen = fogDen;
     const spyK = G.Combat ? G.Combat.zoom || 0 : 0; // attraverso la lente la foschia quasi sparisce
 
+    G.Ombre.update(camera, S);
     if (G.Prato) G.Prato.update(camera, P, dt);
     if (G.Atmo) G.Atmo.update(dt, P, S);
     if (G.noRender) return; // test: solo logica
@@ -575,7 +588,7 @@
     renderer.setRenderTarget(rtA); renderer.setClearColor(0x000000, 1); renderer.clear();
     renderer.render(scene, camera); mark('scene');
     // 2) copia + oceano → rtB
-    if (G.Cascate) G.Cascate.share(sun, S, camera);
+    if (G.Cascate) G.Cascate.share(sun, S, camera); G.Laghi.share(S, camera); G.Laghi.mirror(renderer, scene, camera, P);
     const wu = water.material.uniforms;
     wu.tScene.value = rtA.texture; wu.tDepth.value = rtA.depthTexture; wu.uRes.value.set(G.rtSize[0], G.rtSize[1]);
     wu.uNear.value = camera.near; wu.uFar.value = camera.far; wu.uCam.value.copy(camera.position);

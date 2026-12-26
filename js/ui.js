@@ -81,7 +81,7 @@
     setTimeout(() => { cb(); setTimeout(() => (f.style.opacity = 0), 600); }, 1400);
   };
 
-  const TREE_N = { oak: 'Quercia', birch: 'Betulla', pine: 'Pino', palm: 'Palma', faretra: 'Albero faretra' };
+  const TREE_N = { oak: 'Quercia', birch: 'Betulla', pine: 'Pino', palm: 'Palma', faretra: 'Albero faretra', acacia: 'Acacia', gigante: 'Albero gigante', secco: 'Albero secco' };
   const PIECE_HINT = { porta: 'apri / chiudi', baule: 'apri', barile: 'apri', forziere: 'apri', banco: 'crea (griglia 5×5)', falo: 'cucina', letto: 'dormi' };
   function targetHTML(tg) {
     const p = P(), held = p.held();
@@ -90,7 +90,7 @@
     if (tg.kind === 'res') {
       const r = tg.res;
       if (r.type === 'tree') {
-        const max = r.sub === 'pine' ? 6 : 5;
+        const max = { pine: 6, gigante: 9, secco: 3 }[r.sub] || 5;
         return `<div class="tname">${TREE_N[r.sub]}</div><div class="thint">${k('Clic sinistro')} abbatti${held && G.toolClass(held.id) === 'ascia' ? '' : ' · meglio con l’ascia'}</div><div class="thp"><i style="transform:scaleX(${Math.max(0, r.hp / max)})"></i></div>`;
       }
       if (r.type === 'rock' && r.vein) return `<div class="tname">Vena di ${{ carbone: 'carbone', ferro_grezzo: 'ferro', oro_grezzo: 'oro' }[r.ore]}</div><div class="thint">${k('Clic sinistro')} estrai${held && G.toolClass(held.id) === 'piccone' ? '' : ' · serve il piccone'}</div>`;
@@ -961,7 +961,7 @@
         <h5>Notte</h5><div class="sgrid">        <div class="opt"><label>Luna di notte<small>di notte il cielo diventa blu-viola, con nebulose e una grande luna</small></label><div class="seg small">${[['rossa', 'Rossa'], ['argento', 'Argento']].map(([k, n]) => `<button data-gmoon="${k}" class="${(S.moon || 'rossa') === k ? 'on' : ''}">${n}</button>`).join('')}</div></div></div>
         <h5>Shaders</h5><div class="sgrid">${chk('o-shaders', 'Shaders', !!S.shaders, 'stile «Complementary»: luce volumetrica e bagliore più forti, foschia in lontananza, colori caldi e vivi · pesa di più sulla scheda video')}</div>
         <h5>Dettagli</h5><div class="sgrid">
-        ${chk('o-shadow', 'Ombre', S.shadows)}${chk('o-ao', 'Occlusione ambientale', S.ao !== false, 'ombre di contatto più realistiche')}${chk('o-god', 'Raggi di sole', S.godrays)}${chk('o-fx', 'Foglie e particelle', S.fx)}${chk('o-vol', 'Luce volumetrica', S.vol !== false, 'raggi veri tra gli alberi e nella foschia · serve «Ombre»')}${chk('o-bloom', 'Bagliore (bloom)', S.bloom !== false, 'sole, fuochi, finestre e riflessi brillano')}
+        ${chk('o-shadow', 'Ombre', S.shadows)}${chk('o-ao', 'Occlusione ambientale', S.ao !== false, 'ombre di contatto più realistiche')}${chk('o-god', 'Raggi di sole', S.godrays)}${chk('o-fx', 'Foglie e particelle', S.fx)}${chk('o-lucev', 'Luce volumetrica', S.vol !== false, 'raggi veri tra gli alberi e nella foschia · serve «Ombre»')}${chk('o-mirror', 'Specchio dei laghi', S.mirror !== false, 'solo in Alta e Ultra: vicino a un lago la scena si disegna due volte')}${chk('o-bloom', 'Bagliore (bloom)', S.bloom !== false, 'sole, fuochi, finestre e riflessi brillano')}
         ${opt('o-view', 'Distanza visiva', 2, 7, 1, S.view, (v) => `${v * 64 * 2} m`)}
         ${opt('o-grass', 'Densità dell’erba', 0, 1.6, 0.1, S.grass, (v) => `${Math.round(v * 100)}%`)}
         ${opt('o-pixel', 'Risoluzione', 0.5, 1.5, 0.05, S.pixel, (v) => `${Math.round(v * 100)}%`)}
@@ -1190,7 +1190,7 @@
     }
     const base = G.PRESETS[S.preset] || G.PRESETS.media;
     const map = { 'o-shadow': ['shadows', v ? (base.shadows || 1024) : 0], 'o-god': ['godrays', v], 'o-fx': ['fx', v], 'o-view': ['view', v], 'o-grass': ['grass', v], 'o-pixel': ['pixel', v], 'o-fov': ['fov', v], 'o-sens': ['sens', v], 'o-vol': ['volume', v],
-      'o-ao': ['ao', v], 'o-vol': ['vol', v], 'o-bloom': ['bloom', v], 'o-shaders': ['shaders', v], 'o-f3': ['f3', v], 'o-minimap': ['minimap', v], 'o-dyn': ['dynres', v], 'o-fps': ['showFps', v], 'o-ping': ['showPing', v], 'o-hints': ['hints', v], 'o-full': ['fullscreen', v], 'o-vsync': ['vsync', v] };
+      'o-ao': ['ao', v], 'o-lucev': ['vol', v], 'o-bloom': ['bloom', v], 'o-mirror': ['mirror', v], 'o-shaders': ['shaders', v], 'o-f3': ['f3', v], 'o-minimap': ['minimap', v], 'o-dyn': ['dynres', v], 'o-fps': ['showFps', v], 'o-ping': ['showPing', v], 'o-hints': ['hints', v], 'o-full': ['fullscreen', v], 'o-vsync': ['vsync', v] };
     if (!map[t.id]) return;
     const [k, val] = map[t.id];
     if (['shadows', 'godrays', 'ao', 'view', 'pixel'].includes(k) && G.adaptReset) G.adaptReset();
