@@ -14,9 +14,9 @@
     black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); black.needsUpdate = true;
     LU.U.tVol.value = black; LU.U.tBloom.value = black;
     const M = (u, fs) => new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: u, vertexShader: VS, fragmentShader: fs });
-    vol = M({ tDepth: { value: null }, tSh: { value: null }, uSM: { value: new THREE.Matrix4() }, uInvProj: { value: new THREE.Matrix4() }, uCamWorld: { value: new THREE.Matrix4() }, uNear: { value: 0.1 }, uFar: { value: 2000 }, uSun: { value: new THREE.Vector3() }, uCol: { value: new THREE.Color() }, uTime: G.shared.uTime, uDen: { value: 0.01 }, uN: { value: 18 }, uMax: { value: 60 }, uF: { value: 0 }, uGY: { value: 0 } }, `
+    vol = M({ tDepth: { value: null }, tSh: { value: null }, uSM: { value: new THREE.Matrix4() }, uInvProj: { value: new THREE.Matrix4() }, uCamWorld: { value: new THREE.Matrix4() }, uNear: { value: 0.1 }, uFar: { value: 2000 }, uSun: { value: new THREE.Vector3() }, uCol: { value: new THREE.Color() }, uTime: G.shared.uTime, uDen: { value: 0.01 }, uN: { value: 18 }, uMax: { value: 60 }, uF: { value: 0 }, uGY: { value: 0 }, uFl: G.Cascate.S.uFl, uFd: G.Cascate.S.uFd, uFN: G.Cascate.S.uFN }, `
       #include <packing>
-      uniform sampler2D tDepth, tSh; uniform mat4 uSM, uInvProj, uCamWorld; uniform float uNear, uFar, uTime, uDen, uMax, uF, uGY; uniform int uN; uniform vec3 uSun, uCol; varying vec2 vUv;
+      uniform sampler2D tDepth, tSh; uniform mat4 uSM, uInvProj, uCamWorld; uniform float uNear, uFar, uTime, uDen, uMax, uF, uGY; uniform int uN, uFN; uniform vec4 uFl[4], uFd[4]; uniform vec3 uSun, uCol; varying vec2 vUv;
       float lin(float d){ float z = d*2.0-1.0; return 2.0*uNear*uFar/(uFar+uNear - z*(uFar-uNear)); }
       float h31(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
       float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
@@ -25,16 +25,21 @@
         vec4 vr = uInvProj * vec4(vUv*2.0-1.0, 1.0, 1.0); vec3 rv = normalize(vr.xyz / vr.w); vec3 ray = normalize((uCamWorld * vec4(rv, 0.0)).xyz), cp = uCamWorld[3].xyz;
         float dist = min(lin(texture2D(tDepth, vUv).r) / max(-rv.z, 1e-3), uMax);
         float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588 * uF, vec2(0.06711056, 0.00583715))));
-        float st = dist / float(uN), acc = 0.0, tr = 1.0, shd = 0.0;
+        float st = dist / float(uN), acc = 0.0, tr = 1.0, shd = 0.0, mist = 0.0;
         float mu = dot(ray, uSun), g = 0.70, ph = (1.0 - g*g) / pow(1.0 + g*g - 2.0*g*mu, 1.5) * 0.30 + 0.07;
         for (int i = 0; i < uN; i++) {
           vec3 p = cp + ray * st * (float(i) + jit);
           vec4 sc = uSM * vec4(p, 1.0); vec3 s = sc.xyz / sc.w;
           float lit = 1.0; if (s.x > 0.0 && s.x < 1.0 && s.y > 0.0 && s.y < 1.0 && s.z < 1.0) lit = step(s.z - 0.0015, unpackRGBAToDepth(texture2D(tSh, s.xy)));
           float d = uDen * (0.35 + 1.3 * n3(p * vec3(0.16, 0.30, 0.16) + vec3(uTime * 0.09, 0.0, uTime * 0.06))) * exp(-max(p.y - uGY - 2.0, 0.0) * 0.055);
+          // nebbia d'acqua attorno alle cascate: densa dove batte, più rada salendo
+          for (int j = 0; j < 4; j++) { if (j >= uFN) break; vec3 q = p - uFl[j].xyz; vec2 sd = vec2(-uFd[j].y, uFd[j].x); float H = uFl[j].w, l = dot(q.xz, sd), f = dot(q.xz, uFd[j].xy) - 1.2; l = max(abs(l) - uFd[j].z * 0.7, 0.0); float R = 1.6 + H * 0.42; if (q.y < -0.5 || f * f + l * l > R * R * 9.0) continue;
+            float md = exp(-(f * f + l * l) / (R * R)) * exp(-max(q.y, 0.0) / (0.8 + H * 0.42)) * (0.016 + 0.0045 * min(H, 8.0)) * (0.25 + 1.5 * n3(p * vec3(0.9, 0.7, 0.9) + vec3(0.0, -uTime * 0.5, uTime * 0.25))); d += md; mist += md * lit * st * tr; }
           shd += 1.0 - lit; acc += lit * d * st * tr; tr *= exp(-d * st);
         }
-        gl_FragColor = vec4(uCol * acc * ph * mix(0.30, 1.25, smoothstep(0.03, 0.40, shd / float(uN))), 1.0);
+        vec3 o = uCol * acc * ph * mix(0.30, 1.25, smoothstep(0.03, 0.40, shd / float(uN))) + uCol * mist * 0.07;
+        float an = degrees(acos(clamp(dot(ray, -uSun), -1.0, 1.0))); vec3 bow = exp(-pow((vec3(an) - vec3(42.4, 41.2, 40.0)) / vec3(0.75, 0.8, 0.9), vec3(2.0))); o += uCol * bow * min(mist * 1.6, 0.6) * 0.17;
+        gl_FragColor = vec4(o, 1.0);
       }`);
     blur = M({ t: { value: null }, uD: { value: new THREE.Vector2() } }, 'uniform sampler2D t; uniform vec2 uD; varying vec2 vUv; void main(){ vec3 c = texture2D(t, vUv).rgb * 0.26; for (int i = 1; i < 4; i++) { float f = float(i), w = i == 1 ? 0.20 : i == 2 ? 0.11 : 0.06; c += (texture2D(t, vUv + uD * f * 1.35).rgb + texture2D(t, vUv - uD * f * 1.35).rgb) * w; } gl_FragColor = vec4(c, 1.0); }');
     down = M({ t: { value: null }, uPx: { value: new THREE.Vector2() }, uFirst: { value: 0 }, uTh: { value: 1.1 } }, `

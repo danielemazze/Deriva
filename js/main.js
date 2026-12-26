@@ -271,7 +271,7 @@
     if (G.Combat) G.Combat.clear();
     if (G.Climate) { G.Climate.resetSites(); G.moonOffset = 0; }
     if (G.Features) G.Features.clear();
-    if (G.Acque) G.Acque.clear(); if (G.Part) G.Part.clear();
+    if (G.Cascate) G.Cascate.clear(); if (G.Acque) G.Acque.clear(); if (G.Part) G.Part.clear();
     if (G.Dig) G.Dig.reset();
     if (G.Pets) G.Pets.reset();
   }
@@ -515,7 +515,7 @@
       if (G.Crew) G.Crew.update(dt);
       if (G.Demo) G.Demo.uniforms();
       if (G.Caves) { G.Caves.updateHidden(dt, P); G.Caves.update(dt, P); }
-      if (G.Acque) G.Acque.update(dt, P, t);
+      if (G.Acque) { G.Acque.update(dt, P, t); G.Cascate.update(dt, P); }
       if (G.Features) G.Features.update(dt, P, t);
       if (G.Part) G.Part.update(dt, P);
       if (G.Dig) G.Dig.update();
@@ -536,7 +536,7 @@
       camera.lookAt(0, 4, 0);
       G.Player.pos.set(camera.position.x, camera.position.y, camera.position.z);
       G.World.update(0, 0, 6);
-      if (G.Acque) G.Acque.update(dt, P, t);
+      if (G.Acque) { G.Acque.update(dt, P, t); G.Cascate.update(dt, P); }
       G.Boats.update(dt, t, { f: 0, t: 0 });
       G.Entities.update(dt, P, t);
       G.FX.update(dt, P, t);
@@ -574,6 +574,7 @@
     renderer.setRenderTarget(rtA); renderer.setClearColor(0x000000, 1); renderer.clear();
     renderer.render(scene, camera); mark('scene');
     // 2) copia + oceano → rtB
+    if (G.Cascate) G.Cascate.share(sun, S, camera);
     const wu = water.material.uniforms;
     wu.tScene.value = rtA.texture; wu.tDepth.value = rtA.depthTexture; wu.uRes.value.set(G.rtSize[0], G.rtSize[1]);
     wu.uNear.value = camera.near; wu.uFar.value = camera.far; wu.uCam.value.copy(camera.position);

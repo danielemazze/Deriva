@@ -6,7 +6,7 @@
    ========================================================== */
 (function () {
   const G = globalThis.G;
-  const N = 1300, PT = (G.Part = { list: [], scene: new THREE.Scene() });
+  const N = 2200, PT = (G.Part = { list: [], scene: new THREE.Scene() });
   let mesh = null, aP, aC, aX, mat;
   function init() {
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
@@ -14,10 +14,10 @@
     aP = A(4); aC = A(4); aX = A(4); g.setAttribute('aP', aP); g.setAttribute('aC', aC); g.setAttribute('aX', aX); g.instanceCount = 0;
     mat = new THREE.ShaderMaterial({
       depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
-      uniforms: { tDepth: { value: null }, uRes: { value: new THREE.Vector2() }, uNear: { value: 0.1 }, uFar: { value: 2000 }, uSun: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Color() }, uAmb: { value: new THREE.Color() }, uFog: { value: 0.002 }, uHor: { value: new THREE.Color() } },
-      vertexShader: `attribute vec4 aP; attribute vec4 aC; attribute vec4 aX; varying vec2 vQ; varying vec4 vC; varying vec4 vX; varying float vZ; varying vec3 vW;
-        void main(){ vQ = position.xy; vC = aC; vX = aX; vec4 mv = viewMatrix * vec4(aP.xyz, 1.0); vW = aP.xyz; float s = sin(aX.x), c = cos(aX.x); vec2 q = position.xy * vec2(1.0, aX.z); q = vec2(q.x*c - q.y*s, q.x*s + q.y*c) * aP.w; mv.xy += q; vZ = -mv.z; gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: `uniform sampler2D tDepth; uniform vec2 uRes; uniform float uNear, uFar, uFog; uniform vec3 uSun, uSunCol, uAmb, uHor; varying vec2 vQ; varying vec4 vC; varying vec4 vX; varying float vZ; varying vec3 vW;
+      uniforms: { tDepth: { value: null }, uRes: { value: new THREE.Vector2() }, uNear: { value: 0.1 }, uFar: { value: 2000 }, uSun: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Color() }, uAmb: { value: new THREE.Color() }, uFog: { value: 0.002 }, uHor: { value: new THREE.Color() }, tSh: G.Cascate.S.tSh, uSM: G.Cascate.S.uSM, uShOn: G.Cascate.S.uShOn, uShPx: G.Cascate.S.uShPx },
+      vertexShader: G.Cascate.GLSL.replace(/uniform vec4 uF[ld]\[4\];|uniform int uFN;|, uDark/g, '') + `varying float vSh; attribute vec4 aP; attribute vec4 aC; attribute vec4 aX; varying vec2 vQ; varying vec4 vC; varying vec4 vX; varying float vZ; varying vec3 vW;
+        void main(){ vQ = position.xy; vC = aC; vX = aX; vSh = shd(aP.xyz); vec4 mv = viewMatrix * vec4(aP.xyz, 1.0); vW = aP.xyz; float s = sin(aX.x), c = cos(aX.x); vec2 q = position.xy * vec2(1.0, aX.z); q = vec2(q.x*c - q.y*s, q.x*s + q.y*c) * aP.w; mv.xy += q; vZ = -mv.z; gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `varying float vSh; uniform sampler2D tDepth; uniform vec2 uRes; uniform float uNear, uFar, uFog; uniform vec3 uSun, uSunCol, uAmb, uHor; varying vec2 vQ; varying vec4 vC; varying vec4 vX; varying float vZ; varying vec3 vW;
         float lin(float d){ float z = d*2.0-1.0; return 2.0*uNear*uFar/(uFar+uNear - z*(uFar-uNear)); }
         float h21(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
         float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x), mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x), f.y); }
@@ -26,11 +26,11 @@
           float a; vec3 c = vC.rgb;
           if (vX.y < 0.5) { // sbuffo: batuffolo irregolare, illuminato dal sole
             float n = vn(vQ * 1.7 + vX.w * 37.0) * 0.6 + vn(vQ * 4.1 - vX.w * 19.0) * 0.4; a = smoothstep(1.0, 0.15, r) * smoothstep(0.18, 0.75, n + (1.0 - r) * 0.35) * smoothstep(0.0, 0.9, sz - vZ) * smoothstep(0.2, 1.4, vZ);
-            vec3 V = normalize(vW - cameraPosition); c *= uAmb * 1.25 + uSunCol * (0.24 + 0.55 * pow(max(dot(V, uSun), 0.0), 4.0));
-          } else if (vX.y < 1.5) { a = smoothstep(1.0, 0.3, r) * smoothstep(0.0, 0.05, sz - vZ); vec3 V = normalize(vW - cameraPosition); c *= uAmb * 1.3 + uSunCol * (0.30 + 1.6 * pow(max(dot(V, uSun), 0.0), 6.0)); }
+            vec3 V = normalize(vW - cameraPosition); c *= uAmb * 1.25 + uSunCol * vSh * (0.28 + 0.55 * pow(max(dot(V, uSun), 0.0), 4.0));
+          } else if (vX.y < 1.5) { a = smoothstep(1.0, 0.3, r) * smoothstep(0.0, 0.05, sz - vZ); vec3 V = normalize(vW - cameraPosition); c *= uAmb * 1.3 + uSunCol * vSh * (0.40 + 2.4 * pow(max(dot(V, uSun), 0.0), 6.0)); }
           else if (vX.y < 2.5) { a = smoothstep(1.0, 0.0, r); a *= a; gl_FragColor = vec4(c * a * vC.a, 0.0); return; } // scintilla: solo luce
           else { // soffione: raggiera di peli
-            float an = atan(vQ.y, vQ.x); a = (smoothstep(0.16, 0.05, r) + smoothstep(0.62, 1.0, abs(sin(an * 5.5))) * smoothstep(1.0, 0.7, r) * step(-0.25, vQ.y)) * 0.9; c *= uAmb * 1.3 + uSunCol * 0.45; }
+            float an = atan(vQ.y, vQ.x); a = (smoothstep(0.16, 0.05, r) + smoothstep(0.62, 1.0, abs(sin(an * 5.5))) * smoothstep(1.0, 0.7, r) * step(-0.25, vQ.y)) * 0.9; c *= uAmb * 1.3 + uSunCol * vSh * 0.45; }
           a = clamp(a, 0.0, 1.0) * vC.a; float fd = vZ * uFog; c = mix(uHor, c, exp(-fd * fd));
           gl_FragColor = vec4(c * a, a); }`,
     });
@@ -46,8 +46,12 @@
     const cam = G.camera.position, hi = G.hiQ() ? 1 : 0.55;
     if (G.Acque) for (const f of G.Acque.falls()) {
       const d = Math.hypot(f.x - cam.x, f.y - cam.y, f.z - cam.z); if (d > 90) continue; const m = Math.min(1, f.h / 8), q = hi * (d > 45 ? 0.5 : 1), rx = -f.tz, rz = f.tx, id = f.x.toFixed(0) + f.z.toFixed(0);
-      for (let i = every('m' + id, (7 + m * 22) * q, dt); i > 0; i--) { const u = R(-1, 1) * f.w; PT.add({ k: 0, x: f.x + rx * u + f.tx * R(-0.3, 0.9), y: f.y + R(0, 0.35), z: f.z + rz * u + f.tz * R(-0.3, 0.9), vx: f.tx * R(0.2, 1.6) + rx * R(-0.9, 0.9), vy: R(0.3, 1.0 + m * 1.7), vz: f.tz * R(0.2, 1.6) + rz * R(-0.9, 0.9), life: R(1.2, 2.6), s0: 0.22 + m * 0.2, s1: R(0.8, 1.5) + m * 1.7, c: [0.93, 0.97, 1.0], a: 0.17 + m * 0.10, drag: 1.0, g: 0.05, w: 0.35 }); }
+      for (let i = every('m' + id, (7 + m * 22) * q, dt); i > 0; i--) { const u = R(-1, 1) * f.w; PT.add({ k: 0, x: f.x + rx * u + f.tx * R(-0.3, 0.9), y: f.y + R(0, 0.35), z: f.z + rz * u + f.tz * R(-0.3, 0.9), vx: f.tx * R(0.2, 1.6) + rx * R(-0.9, 0.9), vy: R(0.3, 1.0 + m * 1.7), vz: f.tz * R(0.2, 1.6) + rz * R(-0.9, 0.9), life: R(1.2, 2.6), s0: 0.22 + m * 0.2, s1: R(0.8, 1.5) + m * 1.7, c: [0.93, 0.97, 1.0], a: 0.15 + m * 0.02, drag: 1.0, g: 0.05, w: 0.35 }); }
       if (d < 45) for (let i = every('g' + id, (16 + m * 46) * q, dt); i > 0; i--) { const u = R(-1, 1) * f.w; PT.add({ k: 1, x: f.x + rx * u, y: f.y + 0.05, z: f.z + rz * u, vx: f.tx * R(-0.4, 2.0) + rx * R(-1.3, 1.3), vy: R(1.0, 2.4 + m * 2.2), vz: f.tz * R(-0.4, 2.0) + rz * R(-1.3, 1.3), life: R(0.35, 0.85), s0: R(0.010, 0.026), s1: 0.010, c: [0.95, 0.98, 1.0], a: 0.85, drag: 0.15, g: 9.8, st: 1 }); }
+      // lungo il salto: sbuffi e gocce che si staccano dal velo; in alto un velo di nebbia che il vento porta via
+      if (d < 55) for (let i = every('v' + id, (5 + m * 26) * q, dt); i > 0; i--) { const u = (Math.random() < 0.5 ? -1 : 1) * R(0.35, 1.08) * f.w, tm = R(0.1, 0.85) * Math.sqrt(2 * f.h / 9.8), y = f.top - 4.9 * tm * tm, o = f.v * tm + 0.35; PT.add({ k: 0, x: f.ox + rx * u + f.tx * o, y, z: f.oz + rz * u + f.tz * o, vx: f.tx * f.v * 0.9 + rx * R(-0.4, 0.4), vy: -9.8 * tm * 0.55, vz: f.tz * f.v * 0.9 + rz * R(-0.4, 0.4), life: R(0.5, 1.1), s0: 0.10, s1: R(0.35, 0.7) + m * 0.4, c: [0.94, 0.98, 1.0], a: 0.20 + m * 0.02, drag: 0.5, g: 2.5, w: 0.3 }); }
+      if (d < 40) for (let i = every('w' + id, (10 + m * 34) * q, dt); i > 0; i--) { const u = R(-1.1, 1.1) * f.w, tm = R(0.1, 0.8) * Math.sqrt(2 * f.h / 9.8), y = f.top - 4.9 * tm * tm, o = f.v * tm + R(0.2, 0.7); PT.add({ k: 1, x: f.ox + rx * u + f.tx * o, y, z: f.oz + rz * u + f.tz * o, vx: f.tx * f.v * R(0.8, 1.5) + rx * R(-0.7, 0.7), vy: -9.8 * tm * 0.8, vz: f.tz * f.v * R(0.8, 1.5) + rz * R(-0.7, 0.7), life: Math.min(0.7, Math.max(0.12, Math.sqrt(2 * f.h / 9.8) - tm)), s0: R(0.010, 0.024), s1: 0.012, c: [0.96, 0.99, 1.0], a: 0.8, drag: 0.1, g: 9.8, st: 1 }); }
+      if (m > 0.3) for (let i = every('n' + id, 2.2 * m * q, dt); i > 0; i--) PT.add({ k: 0, x: f.x + rx * R(-1.6, 1.6) * f.w + f.tx * R(0, 3), y: f.y + R(0.3, 1.2), z: f.z + rz * R(-1.6, 1.6) * f.w + f.tz * R(0, 3), vx: f.tx * R(0.2, 0.8), vy: R(0.2, 0.7), vz: f.tz * R(0.2, 0.8), life: R(4, 7), s0: 0.8, s1: R(2.4, 4.0), c: [0.93, 0.97, 1.0], a: 0.045, drag: 0.4, g: -0.02, w: 0.25 });
     }
     // fuochi: scintille e un filo di fumo
     if (G.Build) for (const p of G.Build.pieces) { const fl = p.t === 'falo', to = p.t === 'torcia' || p.t === 'camino'; if (!fl && !to) continue; const d = Math.hypot(p.x - cam.x, p.z - cam.z); if (d > 40) continue; const y = p.y + (fl ? 0.45 : p.t === 'camino' ? 0.6 : 1.45);
