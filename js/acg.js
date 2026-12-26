@@ -45,6 +45,7 @@
     }));
     // terreno: due "pile" di texture (colore; normale + ruvidezza + altezza) lette dallo shader
     if (G.renderer && G.renderer.capabilities.isWebGL2) {
+      try { if (G.Rocce) await G.Rocce.loadTex(base, img, layerTex); } catch (e) { console.warn('texture delle rocce non disponibili', e); }
       try { AC.terrain = await buildTerrain(base, man.terrain); } catch (e) { console.warn('terreno PBR non disponibile', e); AC.terrain = null; }
     }
     step();
@@ -65,16 +66,17 @@
       for (let p = 0, q = n.length; p < q; p += 4) { N[o + p] = n[p]; N[o + p + 1] = n[p + 1]; N[o + p + 2] = n[p + 2]; N[o + p + 3] = h[p]; }
       await new Promise((r) => setTimeout(r, 0));
     }
-    const mk = (data, s, srgb) => {
+    const mk = (data, s, srgb) => layerTex(data, s, L, srgb);
+    const idx = {}; layers.forEach((k, i) => { idx[k] = i; });
+    return { C: mk(C, cs, true), N: mk(N, ns, false), idx };
+  }
+  function layerTex(data, s, L, srgb) {
       const t = new THREE.DataArrayTexture(data, s, s, L);
       t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true;
       t.anisotropy = G.maxAniso || 4; t.encoding = srgb ? THREE.sRGBEncoding : THREE.LinearEncoding; t.needsUpdate = true;
       t.onUpdate = () => { t.image.data = null; }; // caricata sulla scheda video: la copia in memoria non serve più
       return t;
-    };
-    const idx = {}; layers.forEach((k, i) => { idx[k] = i; });
-    return { C: mk(C, cs, true), N: mk(N, ns, false), idx };
   }
   // sostituisce le texture disegnate a mano con le foto (prima che si creino i materiali)
   function apply() {

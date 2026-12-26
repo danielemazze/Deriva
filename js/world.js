@@ -149,7 +149,7 @@
         g.boundingBox = new THREE.Box3().setFromCenterAndSize(center, new THREE.Vector3(span + 30, 120, span + 30));
         k.wraps.set(wk, g);
       }
-      const im = new THREE.InstancedMesh(g, p.mat, 16);
+      const im = new THREE.InstancedMesh(g, (lod === 1 && p.mat1) || (lod === 2 && p.mat2) || p.mat, 16);
       im.count = 0; im.frustumCulled = true;
       im.castShadow = !!p.shadow && (k.split ? lod < 2 : !lod); im.receiveShadow = true;
       if (p.mat.userData.depth) im.customDepthMaterial = p.mat.userData.depth;
@@ -186,13 +186,7 @@
     };
     W.scanned = !!SC;
     if (SC) {
-      W.VAR.rock = 6; W.VAR.drift = 1; W.VAR.stump = 1;
-      W.rockInfo = {};
-      for (let v = 0; v < 6; v++) { const r = scan('roccia' + v, 2.3); W.rockInfo['rock' + v] = r; addKind('rock' + v, [{ geo: r.geo, lod: r.lod, lod2: r.lod2, mat: r.mat, shadow: true }], { split: true }); }
-      const c0 = scan('scogliera0', 7), c1 = scan('scogliera1', 11);
-      W.cliffInfo = [c0, c1];
-      addKind('cliff0', [{ geo: c0.geo, lod: c0.lod, lod2: c0.lod2, mat: c0.mat, shadow: true }], { split: true });
-      addKind('cliff1', [{ geo: c1.geo, lod: c1.lod, lod2: c1.lod2, mat: c1.mat, shadow: true }], { split: true });
+      W.VAR.drift = 1; W.VAR.stump = 1;
       const br = scan('ramo', 3.2); addKind('drift0', [{ geo: br.geo, lod: br.lod, lod2: br.lod2, mat: br.mat, shadow: true }], { near: 3, split: true });
       const st = scan('radici', 1.5); addKind('stump0', [{ geo: st.geo, lod: st.lod, lod2: st.lod2, mat: st.mat, shadow: true }], { near: 3, split: true });
       const ms = scan('muschio', 1.4); addKind('moss0', [{ geo: ms.geo, mat: ms.mat }], { near: 1, nearOnly: 26 });
@@ -200,16 +194,8 @@
       addKind('faretra0', [{ geo: fq.geo, lod: fq.lod, lod2: fq.lod2, mat: fq.mat, shadow: true }], { split: true });
       W.treeInfo.faretra0 = { trunk: fq.geo, scanMat: fq.mat, height: fq.size[1], radius: 0.3 };
     }
-    for (let v = 0; v < W.VAR.rock && !SC; v++) addKind('rock' + v, [{ geo: M.rock(700 + v, v > 4), lod: M.rock(700 + v, v > 4, 1), mat: MAT.rock, shadow: true }]);
-    // vene di minerale in superficie: rocce con macchie di carbone, ferro o oro
-    const veinGeo = (seed, det, col) => {
-      const g = M.rock(seed, false, det), c = g.attributes.color, p = g.attributes.position, rnd = G.mulberry32(seed + 7);
-      for (let i = 0; i < p.count; i++) { const k = Math.sin(p.getX(i) * 7.1 + seed) * Math.sin(p.getY(i) * 6.3) * Math.sin(p.getZ(i) * 8.7 + 1.3);
-        if (k > 0.12 || rnd() < 0.08) c.setXYZ(i, col[0], col[1], col[2]); else c.setXYZ(i, c.getX(i) * 0.82, c.getY(i) * 0.8, c.getZ(i) * 0.78); }
-      c.needsUpdate = true; return g;
-    };
-    W.VEIN_COL = { 1: [0.07, 0.07, 0.08], 2: [0.72, 0.36, 0.2], 3: [1.25, 0.95, 0.3] };
-    for (const t of [1, 2, 3]) addKind('vena' + t, [{ geo: veinGeo(840 + t, 2, W.VEIN_COL[t]), lod: veinGeo(840 + t, 1, W.VEIN_COL[t]), mat: MAT.rock, shadow: true }]);
+    // rocce, massi, ghiaia e vene di minerale: js/rocce.js
+    G.Rocce.init(addKind);
     for (let v = 0; v < 3; v++) addKind('fern' + v, [{ geo: M.fern(1000 + v), mat: MAT.fern, shadow: true }], { near: 2 });
     for (let v = 0; v < 3; v++) addKind('trop' + v, [{ geo: M.tropical(1100 + v), mat: MAT.trop, shadow: true }], { near: 3 });
     for (let v = 0; v < 4; v++) addKind('mush' + v, [{ geo: M.mushrooms(1200 + v), mat: MAT.mush }], { near: 2 });
@@ -217,7 +203,6 @@
     for (let v = 0; v < 3; v++) { const l = M.log(1300 + v); W.logInfo.push(l); addKind('log' + v, [{ geo: l.geo, mat: MAT.oldWood, shadow: true }], { near: 3 }); }
     for (let v = 0; v < 2 && !SC; v++) addKind('stump' + v, [{ geo: M.stump(1400 + v), mat: MAT.oldWood, shadow: true }], { near: 3 });
     for (let v = 0; v < 3 && !SC; v++) addKind('drift' + v, [{ geo: M.driftwood(1500 + v), mat: MAT.drift, shadow: true }], { near: 3 });
-    for (let v = 0; v < 2; v++) addKind('pebbles' + v, [{ geo: M.pebbles(1600 + v), mat: MAT.pebble }], { near: 2 });
     for (let v = 0; v < 3; v++) addKind('cactus' + v, [{ geo: M.cactus(1700 + v), mat: MAT.cactus, shadow: true }], { near: 4 });
     addKind('reeds', [{ geo: M.cards(1.3, 1.9, 3, true), mat: MAT.reed }], { near: 2 });
     if (G.Prato) G.Prato.init();
@@ -362,7 +347,6 @@
         if (riv(x, z, 0.5)) continue; // i sassi del fiume si mettono a parte
         const bb = h > 0.5 ? G.biomeAt(x, z) : -1, BB = G.BIOME;
         const bushP = ([0.3, 0.22, 0.3, 0.32, 0, h < 22 ? 0.12 : 0, 0.04, 0][bb] || 0) * 1.6;
-        const rockP = bb === BB.MONTAGNA ? 0.78 : bb === BB.DESERTO ? 0.86 : bb === BB.VULCANO ? 0.66 : bb === BB.NEVE ? 0.85 : 0.93;
         if (bb === BB.DESERTO && h > 2.2 && r0 < 0.3) {
           // cactus: alti a candelabro o bassi a botte
           const v = (G.hash2(cellX, cellZ, 16) * 3) | 0;
@@ -373,19 +357,9 @@
           const kind = berry ? 'berry' + ((G.hash2(cellX, cellZ, 16) * 2) | 0) : 'bush' + ((G.hash2(cellX, cellZ, 16) * 3) | 0);
           const s = 0.8 + G.hash2(cellX, cellZ, 17) * 0.6;
           add(kind, `${cx},${cz},b,${gx},${gz}`, { m: matrix(x, h - 0.1, z, ry, s) }, { type: 'bush', berry, x, y: h, z, r: 0.7 * s, hp: 1, height: 1.2 * s });
-        } else if (r0 > rockP && h > 6 && (bb === BB.MONTAGNA || bb === BB.NEVE || bb === BB.VULCANO || h > 18) && G.hash2(cellX, cellZ, 31) < 0.2) {
-          // vena di minerale affiorante: si rompe solo col piccone
-          const nrm = G.normalAt(x, z), q = G.hash2(cellX, cellZ, 32);
-          const t = (h > 28 || bb === BB.VULCANO) && q < 0.14 ? 3 : q < 0.5 ? 2 : 1;
-          const s = 0.95 + G.hash2(cellX, cellZ, 18) * 0.5;
-          add('vena' + t, `${cx},${cz},r,${gx},${gz}`, { m: matrix(x, h - 0.2 * s, z, ry, s, _n.set(nrm[0], nrm[1], nrm[2])) }, { type: 'rock', vein: true, x, y: h, z, r: 0.95 * s, hp: Math.ceil(4 + s * 2), height: s * 0.9, size: s, solid: true, ore: { 1: 'carbone', 2: 'ferro_grezzo', 3: 'oro_grezzo' }[t] });
-        } else if (r0 > rockP && h > -30) {
-          const nrm = G.normalAt(x, z);
-          const s = (h > 0 ? 0.5 : 0.7) + G.hash2(cellX, cellZ, 18) * (h > 0 ? 1.2 : 1.8);
-          const kind = 'rock' + ((G.hash2(cellX, cellZ, 19) * W.VAR.rock) | 0);
-          add(kind, `${cx},${cz},r,${gx},${gz}`, { m: matrix(x, h - (W.scanned ? 0.12 : 0.15) * s, z, ry, s, _n.set(nrm[0], nrm[1], nrm[2])) }, { type: 'rock', x, y: h, z, r: 0.95 * s, hp: Math.ceil(2 + s * 2), height: s * 0.9, size: s, solid: s > 0.7, ore: bb === BB.VULCANO ? 'ossidiana' : null });
         }
       }
+      G.Rocce.populate(ch, add);
       // erba e fiori da raccogliere: i fili li disegna prato.js, qui c'è solo il punto dove prendere la fibra
       if (grassD > 0 && G.Prato && ch.maxH > 2.3) {
         const n = G.Prato.cells, N = ch.N, step = C / N, S = N + 3, H = ch.H;
@@ -416,30 +390,11 @@
           // massi: ai lati, attorno alle cascate, qualcuno in mezzo alla corrente
           const mass = fallN ? 0.55 : e > -0.9 && e < 0.7 ? 0.24 : e <= -0.9 ? 0.07 : 0.05;
           if (a < mass && !(fallN && e < -w * 0.35)) {
-            const s2 = (fallN ? 0.55 + v * 1.0 : 0.28 + v * v * 0.75), kind = 'rock' + ((G.hash2(cellX, cellZ, 97) * W.VAR.rock) | 0);
-            add(kind, id, { m: matrix(x, h - 0.22 * s2, z, ry, s2) }, { type: 'rock', x, y: h, z, r: 0.95 * s2, hp: Math.ceil(2 + s2 * 2), height: s2 * 0.9, size: s2, solid: s2 > 0.6 });
-          } else if (a > 0.62 && e < 1.4) add('pebbles' + ((v * 2) | 0), id, { m: matrix(x, h - 0.03, z, ry, 0.8 + v * 1.1) });
+            const s2 = (fallN ? 0.55 + v * 1.0 : 0.28 + v * v * 0.75), k = G.Rocce.entry(v < 0.6 ? 0 : 1, (G.hash2(cellX, cellZ, 97) * 6) | 0, x, z, s2, ry, { h, r: a / mass, wet: 1, sink: 0.12 }); add(k.kind, id, k.e, G.Rocce.res(k.kind, x, k.y, z, s2, ry, k.e.m));
+          } else if (a > 0.62 && e < 1.4) add('pebbles' + ((v * 6) | 0), id, G.Rocce.pebble(x, z, v, 0.8 + v * 0.9, ry, 1));
           else if (G.coldAt(x, z) > 0.5) continue;
           else if (e > -0.35 && e < 0.8 && f < 0.2 && a > 0.3 && a < 0.52 && G.nB(x * 0.08 + 9, z * 0.08) > -0.05) add('reeds', id, { m: matrix(x, h - 0.05, z, ry, 0.55 + v * 0.45) }, { type: 'plant', sub: 'reed', x, y: h, z, r: 0.4, hp: 1, height: 1.2 });
           else if (e > 0.7 && a > 0.24 && a < 0.42 && h > 2) add('fern' + ((v * 3) | 0), id, { m: matrix(x, h - 0.05, z, ry, 0.7 + v * 0.6) }, { type: 'plant', sub: 'fern', x, y: h, z, r: 0.6, hp: 1, height: 0.7 });
-        }
-      }
-      // scogliere e speroni di roccia sui pendii ripidi vicino al mare
-      if (W.scanned) {
-        const KS = 22;
-        for (let gz = 0; gz < C / KS; gz++) for (let gx = 0; gx < C / KS; gx++) {
-          const cellX = cx * 100 + gx + 80, cellZ = cz * 100 + gz + 80;
-          if (G.hash2(cellX, cellZ, 71) > (G.climate(x0 + gx * KS, z0 + gz * KS).mt > 0.4 ? 0.8 : 0.45)) continue;
-          const x = x0 + (gx + 0.2 + G.hash2(cellX, cellZ, 72) * 0.6) * KS, z = z0 + (gz + 0.2 + G.hash2(cellX, cellZ, 73) * 0.6) * KS;
-          if (Math.hypot(x - 4, z - 6) < 14 || clr(x, z) || riv(x, z, 6)) continue;
-          const h = G.heightAt(x, z); if (h < -3 || h > 40) continue;
-          const nrm = G.normalAt(x, z); if (nrm[1] > 0.86 || nrm[1] < 0.4) continue;
-          const k = G.hash2(cellX, cellZ, 74) < 0.5 ? 0 : 1, info = W.cliffInfo[k];
-          const s = 0.7 + G.hash2(cellX, cellZ, 75) * 0.6;
-          // orientato lungo il pendio
-          const ry = Math.atan2(nrm[0], nrm[2]) + Math.PI / 2 + (G.hash2(cellX, cellZ, 76) - 0.5) * 0.6;
-          const len = Math.max(info.size[0], info.size[2]) * s;
-          add('cliff' + k, `${cx},${cz},k,${gx},${gz}`, { m: matrix(x, h - 0.5 * s, z, ry, s) }, { type: 'cliff', x, y: h, z, r: len * 0.28, hp: 999, height: info.size[1] * s, solid: true });
         }
       }
       // sottobosco: felci, piante tropicali, funghi, canne, ciottoli
@@ -461,11 +416,11 @@
         if (b0 === UB.MONTAGNA && h > 20) continue;
         const forest = Math.min(1, (G.nD(x * 0.012 + 50, z * 0.012) * 0.5 + 0.5) * (b0 === UB.PIANURA ? 0.55 : 1) + (b0 === UB.PLUVIALE ? 0.45 : 0));
         const id = `${cx},${cz},u,${gx},${gz}`;
-        if (b === 4) { if (r < 0.05 && nrm[1] > 0.85) add('pebbles' + ((v * 2) | 0), id, { m: matrix(x, h - 0.02, z, ry, 0.8 + v * 0.8) }); continue; }
+        if (b === 4) { if (r < 0.05 && nrm[1] > 0.85) add('pebbles' + ((v * 6) | 0), id, G.Rocce.pebble(x, z, v, 0.7 + v * 0.7, ry)); continue; }
         if (h < 2.3 && h > 0.7 && b !== 0 && nrm[1] > 0.9 && G.nB(x * 0.05 + 9, z * 0.05) > 0.05 && r < 0.3) {
           add('reeds', id, { m: matrix(x, h - 0.05, z, ry, 0.8 + v * 0.5) }, { type: 'plant', sub: 'reed', x, y: h, z, r: 0.4, hp: 1, height: 1.5 });
         } else if (h < 2.2 && h > -0.4 && nrm[1] > 0.85 && r < 0.05) {
-          add('pebbles' + ((v * 2) | 0), id, { m: matrix(x, h - 0.02, z, ry, 0.8 + v * 0.8) });
+          add('pebbles' + ((v * 6) | 0), id, G.Rocce.pebble(x, z, v, 0.7 + v * 0.7, ry));
         } else if (h > 2.6 && nrm[1] > 0.82) {
           if (b === 0 && r < (b0 === UB.PLUVIALE ? 0.3 : 0.22)) add('trop' + ((v * 3) | 0), id, { m: matrix(x, h - 0.05, z, ry, 0.7 + G.hash2(cellX, cellZ, 56) * 0.6) }, { type: 'plant', sub: 'trop', x, y: h, z, r: 0.6, hp: 1, height: 1.2 });
           else if ((b !== 0 || b0 === UB.PLUVIALE) && forest > 0.3 && r < 0.3 * forest) add('fern' + ((v * 3) | 0), id, { m: matrix(x, h - 0.05, z, ry, 0.8 + G.hash2(cellX, cellZ, 56) * 0.7) }, { type: 'plant', sub: 'fern', x, y: h, z, r: 0.5, hp: 1, height: 0.7 });
@@ -591,6 +546,12 @@
     const near = [], far = [], px = W.px || 0, pz = W.pz || 0, nd = k.opts.nearOnly || W.NEAR_D, nd2 = nd * nd;
     // nearOnly: oltre quella distanza l'oggetto non si disegna affatto (muschio: migliaia di triangoli l'uno)
     const farLevel = k.opts.nearOnly ? 1 : wantLod(k, cellKey);
+    if (k.opts.fade) { // rocce: attorno alla distanza di cambio si disegnano entrambi i modelli e lo shader li sfuma
+      if (farLevel === 2) { for (const key of k.opts.far) for (const ch of cellChunks(W.kinds[key], cellKey)) for (const e of ch.data[key]) if (e.s > 0.75) far.push(e); }
+      else for (const ch of chunks) for (const e of ch.data[k.key]) { // più è piccola, più da vicino passa al modello semplice; i sassolini lontani non si disegnano
+        const d = Math.hypot(e.m[12] - px, e.m[14] - pz), q = nd * Math.min(1.25, 0.22 + e.s * 0.55); if (d < q + 6) near.push(e); if (d > q - 6 && (e.s > 0.45 || d < 60)) far.push(e); }
+      fillCell(k, cellKey + 'n', near, 0); fillCell(k, cellKey, far, farLevel); return;
+    }
     for (const ch of chunks) for (const e of ch.data[k.key]) {
       const dx = e.m[12] - px, dz = e.m[14] - pz;
       if (farLevel === 1 && dx * dx + dz * dz < nd2) near.push(e); else far.push(e);
@@ -598,7 +559,13 @@
     fillCell(k, cellKey + 'n', near, 0);
     fillCell(k, cellKey, k.opts.nearOnly ? [] : far, farLevel);
   }
+  function cellChunks(k, cellKey) {
+    const [ix, iz] = cellKey.split(':').map(Number), l = [];
+    for (let dz = 0; dz < CELLC; dz++) for (let dx = 0; dx < CELLC; dx++) { const ch = W.chunks.get(W.key(ix * CELLC + dx, iz * CELLC + dz)); if (ch && ch.data[k.key] && ch.data[k.key].length && (!k.near || (Math.abs(ch.cx - W.pcx) <= k.near && Math.abs(ch.cz - W.pcz) <= k.near))) l.push(ch); }
+    return l;
+  }
   W.rebuild = function () {
+    for (const dk of [...W.dirty]) { const i = dk.indexOf('|'), k = W.kinds[dk.slice(0, i)]; if (k && k.opts.sib) W.dirty.add(k.opts.sib + dk.slice(i)); }
     for (const dk of W.dirty) {
       const [key, cellKey] = dk.split('|');
       const k = W.kinds[key]; if (!k) continue;
@@ -648,14 +615,14 @@
     const lx = Math.round(px / 16), lz = Math.round(pz / 16);
     if (lx !== W._lodX || lz !== W._lodZ) {
       W._lodX = lx; W._lodZ = lz;
-      for (const k of Object.values(W.kinds)) if (k.hasLod || k.split) for (const [ck, c] of k.cells) if (!ck.endsWith('n') && c.lod !== wantLod(k, ck)) W.dirty.add(k.key + '|' + ck);
+      for (const k of Object.values(W.kinds)) if (k.hasLod || k.split) for (const [ck, c] of k.cells) if (!ck.endsWith('n') && c.lod !== wantLod(k, ck)) { W.dirty.add(k.key + '|' + ck); if (k.opts.far) for (const o of k.opts.far) W.dirty.add(o + '|' + ck); }
     }
     // gli oggetti "split" vicini si riassegnano ogni pochi metri
     if (W.NEAR_D === undefined) W.quality();
     const sx = Math.round(px / 5), sz = Math.round(pz / 5);
     if (sx !== W._spX || sz !== W._spZ) {
       W._spX = sx; W._spZ = sz;
-      for (const k of Object.values(W.kinds)) if (k.split) for (const ck of k.cells.keys()) { const base = ck.replace('n', ''); if (ck.endsWith('n') || cellDist(base) < (k.opts.nearOnly || W.NEAR_D) + 6) W.dirty.add(k.key + '|' + base); }
+      for (const k of Object.values(W.kinds)) if (k.split) for (const ck of k.cells.keys()) { const base = ck.replace('n', ''); if (ck.endsWith('n') || cellDist(base) < (k.opts.nearOnly || W.NEAR_D) + 12) W.dirty.add(k.key + '|' + base); }
     }
     if (pcx !== W.pcx || pcz !== W.pcz) {
       W.pcx = pcx; W.pcz = pcz;
@@ -713,6 +680,7 @@
   W.collideCircle = function (p, rad) {
     W.nearby(p.x, p.z, rad + 1, (res) => {
       if (!res.solid) return;
+      if (res.rk) { G.Rocce.collide(res, p, rad); return; } // le rocce hanno la loro forma vera
       if (p.y > res.y + res.height || p.y + 1.8 < res.y - 0.5) return;
       const dx = p.x - res.x, dz = p.z - res.z, d = Math.hypot(dx, dz), min = rad + res.r;
       if (d < min && d > 1e-4) { p.x = res.x + (dx / d) * min; p.z = res.z + (dz / d) * min; }

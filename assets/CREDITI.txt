@@ -1,4 +1,4 @@
-Texture fotografiche (cartella acg): ambientCG (ambientcg.com), licenza CC0 1.0 (pubblico dominio).
+Texture fotografiche (cartella acg): ambientCG (ambientcg.com), licenza CC0 1.0 (pubblico dominio). Rocce: Rock029, Rock030, Rock031, Rock043L.
 Foglie, fili d'erba e rametti delle carte di fogliame composti dagli atlanti ambientCG (CC0).
 Modelli 3D fotografati di frutta, pane e bastone (cartella m3d): ambientCG, licenza CC0 1.0.
 

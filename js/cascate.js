@@ -79,6 +79,8 @@
     proxy = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
   }
 
+  C.leaf = () => { init(); return { geo: ivyG, mat: ivy }; };
+
   /* ---------------- parete ---------------- */
   // terreno come lo disegna la scheda video (stessi triangoli), con i punti della griglia ricordati
   function ground() {

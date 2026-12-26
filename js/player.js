@@ -159,7 +159,7 @@
     if (P.boat) { P.crouch = false; P.sprinting = false; updateBoatRide(dt, t); }
     else if (G.Sea && G.Sea.station && G.Sea.station.land) { P.crouch = false; P.sprinting = false; P.vel.set(0, 0, 0); P.onGround = true; G.Sea.stationUpdate(dt, P); }
     else {
-      const ground = Math.max(G.Dig ? G.Dig.ground(P.pos.x, P.pos.z, P.pos.y) : G.World.groundAt(P.pos.x, P.pos.z), G.Build.groundAt(P.pos.x, P.pos.z, P.pos.y, 0.22));
+      const ground = Math.max(G.Dig ? G.Dig.ground(P.pos.x, P.pos.z, P.pos.y) : G.World.groundAt(P.pos.x, P.pos.z), G.Build.groundAt(P.pos.x, P.pos.z, P.pos.y, 0.22), G.Rocce.groundAt(P.pos.x, P.pos.z, P.pos.y));
       const px0 = P.pos.x, pz0 = P.pos.z;
       const depth = waterY - ground;
       P.swim = depth > 1.35 && P.pos.y < waterY - 0.9;
@@ -228,15 +228,15 @@
         // salite realistiche: sui pendii troppo ripidi (oltre ~42°) non si sale, si scivola giù
         if (P.onGround && !P.climbing && !P.swim) {
           const nx = P.pos.x + P.vel.x * dt, nz = P.pos.z + P.vel.z * dt, g0 = G.World.groundAt(P.pos.x, P.pos.z), g1 = G.World.groundAt(nx, nz), run = Math.hypot(nx - P.pos.x, nz - P.pos.z);
-          if (run > 1e-4 && Math.abs(P.pos.y - g0) < 0.3 && g1 - g0 > run * 0.9 && G.Build.groundAt(nx, nz, P.pos.y + 0.6, 0.05) < g1 - 0.2) { P.vel.x *= -0.15; P.vel.z *= -0.15; if (!P._steepTip) { P._steepTip = 1; G.UI.toast('Troppo ripido: cerca un passaggio meno scosceso (o scava dei gradini)'); } }
+          if (run > 1e-4 && Math.abs(P.pos.y - g0) < 0.3 && g1 - g0 > run * 0.9 && Math.max(G.Build.groundAt(nx, nz, P.pos.y + 0.6, 0.05), G.Rocce.groundAt(nx, nz, P.pos.y + 0.6)) < g1 - 0.2) { P.vel.x *= -0.15; P.vel.z *= -0.15; if (!P._steepTip) { P._steepTip = 1; G.UI.toast('Troppo ripido: cerca un passaggio meno scosceso (o scava dei gradini)'); } }
           const n = G.normalAt(P.pos.x, P.pos.z);
-          if (n[1] < 0.72 && Math.abs(P.pos.y - g0) < 0.15 && G.Build.groundAt(P.pos.x, P.pos.z, P.pos.y + 0.3, 0.05) < g0 - 0.2) { P.vel.x += n[0] * 9 * dt; P.vel.z += n[2] * 9 * dt; }
+          if (n[1] < 0.72 && Math.abs(P.pos.y - g0) < 0.15 && Math.max(G.Build.groundAt(P.pos.x, P.pos.z, P.pos.y + 0.3, 0.05), G.Rocce.groundAt(P.pos.x, P.pos.z, P.pos.y + 0.3)) < g0 - 0.2) { P.vel.x += n[0] * 9 * dt; P.vel.z += n[2] * 9 * dt; }
         }
         P.pos.x += P.vel.x * dt; P.pos.z += P.vel.z * dt; P.pos.y += P.vel.y * dt;
         let ceil = G.Build.ceilingAt(P.pos.x, P.pos.z, P.pos.y + HEIGHT, RAD * 0.8);
         if (G.Dig && G.Dig.activeAt(P.pos.x, P.pos.z)) ceil = Math.min(ceil, G.Dig.ceiling(P.pos.x, P.pos.z, P.pos.y + HEIGHT));
         if (P.pos.y + HEIGHT > ceil && P.vel.y > 0) { P.pos.y = ceil - HEIGHT; P.vel.y = 0; }
-        const g2 = Math.max(G.Dig ? G.Dig.ground(P.pos.x, P.pos.z, P.pos.y) : G.World.groundAt(P.pos.x, P.pos.z), G.Build.groundAt(P.pos.x, P.pos.z, P.pos.y, 0.22));
+        const g2 = Math.max(G.Dig ? G.Dig.ground(P.pos.x, P.pos.z, P.pos.y) : G.World.groundAt(P.pos.x, P.pos.z), G.Build.groundAt(P.pos.x, P.pos.z, P.pos.y, 0.22), G.Rocce.groundAt(P.pos.x, P.pos.z, P.pos.y));
         if (P.pos.y <= g2 + 0.001) {
           if (P.vel.y < -16) {
             if (G.Build.inHay(P.pos.x, P.pos.y, P.pos.z)) { if (P.vel.y < -18) { P.stats = P.stats || {}; P.stats.leaps = (P.stats.leaps || 0) + 1; G.UI.toast('Salto della fede!', 'good'); G.FX.burst(P.pos.x, P.pos.y + 0.6, P.pos.z, [0.95, 0.85, 0.5], 24, 3); } }

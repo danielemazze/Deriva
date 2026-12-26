@@ -271,7 +271,7 @@
     if (G.Combat) G.Combat.clear();
     if (G.Climate) { G.Climate.resetSites(); G.moonOffset = 0; }
     if (G.Features) G.Features.clear();
-    if (G.Cascate) G.Cascate.clear(); if (G.Acque) G.Acque.clear(); if (G.Part) G.Part.clear();
+    if (G.Cascate) G.Cascate.clear(); if (G.Rocce) G.Rocce.clear(); if (G.Acque) G.Acque.clear(); if (G.Part) G.Part.clear();
     if (G.Dig) G.Dig.reset();
     if (G.Pets) G.Pets.reset();
   }
@@ -302,7 +302,7 @@
     G.Player.fly = false;
     if (save) {
       G.state.removed = new Set(save.removed || []);
-      G.rivLoad(save.builds, save.player);
+      G.rivLoad(save.builds, save.player); G.Rocce.load(save.builds);
       G.state.killed = new Set(save.killed || []);
       G.state.chests = save.chests || {}; G.state.ops = save.ops || []; G.voiceGlobal = !!save.vg; G.keepInv = !!save.ki;
       G.time = save.time; G.Boats.wind.dir = save.wind || 0.6;
@@ -310,7 +310,7 @@
       if (G.Dig) G.Dig.load(save.digs);
       if (G.Pets) G.Pets.load(save.pets);
     } else {
-      G.state.removed.add('riv:1');
+      G.state.removed.add('riv:1'); G.state.removed.add('roc:1');
       if (G.Climate) G.Climate.reset(); G.time = 0.31; G.Player.inv = new Array(36).fill(null); G.Player.equip = [null, null, null, null]; G.Player.temp = 50; }
     G.Build.load(save ? save.builds : []);
     G.Boats.load(save ? save.boats : []);
@@ -355,6 +355,7 @@
     G.state.removed = new Set(snap.removed || []);
     // chi ospita ha una versione senza fiumi: niente fiumi nemmeno per chi entra, così il terreno è uguale
     if (G.state.removed.has('riv:1')) G.rivLoad(snap.builds); else { G.rivOff = new Set(); G.rivNone = true; }
+    G.Rocce.load(snap.builds);
     G.state.killed = new Set(snap.killed || []);
     G.state.chests = snap.chests || {};
     G.Player.resetProgress(); G.Skills.load(null); G.Player.stamina = undefined; if (G.Mount) G.Mount.load(G.Player, null); G.Player.picked = {};
@@ -524,7 +525,7 @@
       if (G.Audio) G.Audio.update(dt, t, P);
       for (let i = G.anims.length - 1; i >= 0; i--) { const a = G.anims[i]; a.t += dt; const k = Math.min(1, a.t / a.dur); a.fn(k, k >= 1); if (k >= 1) G.anims.splice(i, 1); }
       if (performance.now() - (G.lastSave || 0) > 45000) G.save();
-      G.World.update(P.pos.x, P.pos.z, 7);
+      G.World.update(P.pos.x, P.pos.z, 7); G.Rocce.update(P);
       if (G.Net) G.Net.update(dt, t);
       if (G.Voice) G.Voice.update(dt);
     } else {
