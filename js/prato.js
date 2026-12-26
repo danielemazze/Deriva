@@ -136,7 +136,7 @@
             else if (bio.z > 0.45) pc = kind < 0.6 ? vec3(0.88, 0.90, 0.88) : vec3(0.40, 0.22, 0.78);
             if (aPet > -0.5) {
               vec3 topP = vec3(lean.x * len, len * (1.0 - 0.26 * bend), lean.y * len); vec3 up = normalize(vec3(lean.x * 0.9, 1.0, lean.y * 0.9) + vec3(fd.x, 0.0, fd.y) * 0.35);
-              vec3 e1 = normalize(cross(up, vec3(0.31, 0.0, 0.95))), e2 = cross(up, e1); float sz = (0.018 + 0.016 * r1.y) * vis * (1.0 + step(18.0, dist) * 0.8);
+              vec3 e1 = normalize(cross(up, vec3(0.31, 0.0, 0.95))), e2 = cross(up, e1); float sz = (0.023 + 0.019 * r1.y) * vis * (1.0 + step(18.0, dist) * 0.8);
               float a = aPet * 1.0472; vec2 pd = vec2(cos(a), sin(a)), pn = vec2(-pd.y, pd.x);
               vec2 lp = cen > 0.5 ? position.xz * 0.42 : pd * position.y * 1.3 + pn * position.x * 0.48;
               gPos = vec3(p0.x, g.x - 0.02, p0.y) + topP + (e1 * lp.x + e2 * lp.y) * sz + up * (cen > 0.5 ? 0.25 : 0.28 * position.y) * sz;

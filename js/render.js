@@ -237,7 +237,7 @@
           { float rk = smoothstep(0.02, 0.55, vBio2.w); cr.rgb *= mix(vec3(1.0), vec3(0.40, 0.42, 0.40), rk); cr.rgb = mix(cr.rgb, vec3(0.045, 0.075, 0.018) * (0.5 + cr.g * 2.2), rk * smoothstep(0.45, 0.75, tNoise(vWPos.xz * 0.8 + vWPos.y * 0.6)) * 0.75); }
           // pareti: bancate di colore diverso, colature scure, crepe, muschio e licheni sui gradini umidi
           if (tw.z > 0.01) {
-            float sy = vWPos.y + (tNoise(vWPos.xz * 0.045) - 0.5) * 7.0, b1 = tNoise(vec2(sy * 0.42, 3.7)), b2 = tNoise(vec2(sy * 1.7, 9.1)), sx = aN3.x > aN3.z ? vWPos.z : vWPos.x, fl = smoothstep(0.62, 0.86, aN3.y);
+            float sy = vWPos.y + (tNoise(vWPos.xz * 0.045) - 0.5) * 7.0, b1 = tNoise(vec2(sy * 0.42, 3.7)), b2 = tNoise(vec2(sy * 1.7, 9.1)), sx = abs(vWN.x) > abs(vWN.z) ? vWPos.z : vWPos.x, fl = smoothstep(0.62, 0.86, abs(vWN.y));
             float cst = tNoise(vec2(sx * 0.42, vWPos.y * 0.055 + 5.0)), ck = 1.0 - abs(tNoise(vec2(sx * 0.30 + tNoise(vWPos.xz * 0.21) * 2.0, sy * 0.16)) * 2.0 - 1.0), hum = clamp(1.0 - vBio.x * 1.4 - vBio2.y * 1.5, 0.0, 1.0);
             vec3 rk2 = cr.rgb * mix(vec3(0.62, 0.60, 0.60), vec3(1.30, 1.22, 1.10), b1 * 0.62 + b2 * 0.38); rk2 *= mix(vec3(0.40, 0.415, 0.44), vec3(0.85, 0.80, 0.75), vBio.x); rk2 *= mix(0.62, 1.06, smoothstep(0.25, 0.62, cst)) * (1.0 - 0.45 * smoothstep(0.93, 0.99, ck));
             float ms = smoothstep(0.42, 0.72, fl * 0.55 + tNoise(vWPos.xz * 0.16 + vWPos.y * 0.21) * 0.55 + (0.5 - cr.g) * 0.5 + vBio.y * 0.25) * hum * (1.0 - smoothstep(24.0, 44.0, vWPos.y)) * (1.0 - vBio2.x);
@@ -622,12 +622,13 @@
         uSunCol: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uZen: { value: new THREE.Color() }, uFogDen: { value: 0.002 },
         uUnder: { value: 0 }, tVol: G.Luce.U.tVol, tBloom: G.Luce.U.tBloom, uVolK: G.Luce.U.uVolK, uBloomK: G.Luce.U.uBloomK, uTime: G.shared.uTime, uGod: { value: 1 }, uExposure: { value: 1 }, uAmb: { value: new THREE.Color() }, uRes: { value: new THREE.Vector2() },
         uDamage: { value: 0 }, uSleep: { value: 0 }, uAO: { value: 1 },
-        uMist: { value: 0 }, uMistH: { value: 4 }, uGodK: { value: 0.3 }, uCamDepth: { value: 0 }, uHeat: { value: 0 }, uDark: { value: 0 }, uShader: { value: 0 }, uSeaY: { value: 0 },
+        uMist: { value: 0 }, uMistH: { value: 4 }, uGodK: { value: 0.3 }, uCamDepth: { value: 0 }, uHeat: { value: 0 }, uDark: { value: 0 }, uShader: { value: 0 }, uSeaY: { value: 0 }, tMS: G.Ombre.U.tMS, uMS: G.Ombre.U.uMS,
       },
       vertexShader: QUAD_VS,
       fragmentShader: `
         uniform sampler2D tColor, tScene, tDepth, tVol, tBloom; uniform float uVolK, uBloomK; uniform mat4 uInvProj, uCamWorld; uniform float uNear, uFar, uSunVis, uFogDen, uUnder, uTime, uGod, uExposure, uDamage, uSleep, uAO, uMist, uMistH, uGodK, uCamDepth, uHeat, uDark, uShader, uSeaY;
         uniform vec2 uSunScreen, uRes; uniform vec3 uSunDir, uSunCol, uHor, uZen, uAmb; varying vec2 vUv;
+        ${G.Ombre.GLSL}
         float lin(float d){ float z = d*2.0-1.0; return 2.0*uNear*uFar/(uFar+uNear - z*(uFar-uNear)); }
         vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1.0); }
         float h12(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
@@ -674,10 +675,12 @@
               float fd = dist * uFogDen; float fog = 1.0 - exp(-fd * fd);
               fog *= mix(1.0, 0.55, clamp(ray.y*2.0, 0.0, 1.0));
               vec3 fc = mix(uHor, uZen, clamp(ray.y*1.5+0.05, 0.0, 1.0)*0.35) + uSunCol*0.12*pow(max(dot(ray, uSunDir),0.0), 6.0);
+              // dietro una montagna l'alone del sole non passa attraverso la roccia
+              vec3 wPs = uCamWorld[3].xyz + ray * dist; float mGl = 0.18 + 0.41 * mountSh(wPs) + 0.41 * mountSh(uCamWorld[3].xyz + ray * dist * 0.6);
               if (uShader > 0.5) {
                 // prospettiva aerea: la distanza si sbiadisce in una foschia azzurra, dorata verso il sole
                 float fd2 = dist * uFogDen * 1.45; fog = max(fog, (1.0 - exp(-fd2 * 1.25)) * 0.82) * mix(1.0, 0.6, clamp(ray.y*2.0, 0.0, 1.0));
-                fc = mix(uHor * 1.04, uZen, clamp(ray.y*1.5+0.05, 0.0, 1.0)*0.25) + uSunCol*0.32*pow(max(dot(ray, uSunDir),0.0), 4.0);
+                fc = mix(uHor * 1.04, uZen, clamp(ray.y*1.5+0.05, 0.0, 1.0)*0.25) + uSunCol*0.32*mGl*pow(max(dot(ray, uSunDir),0.0), 4.0);
               }
               col = mix(col, fc, fog);
             }

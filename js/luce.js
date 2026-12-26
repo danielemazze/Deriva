@@ -30,7 +30,7 @@
         for (int i = 0; i < uN; i++) {
           vec3 p = cp + ray * st * (float(i) + jit);
           vec4 sc = uSM * vec4(p, 1.0); vec3 s = sc.xyz / sc.w;
-          float lit = 1.0; if (s.x > 0.0 && s.x < 1.0 && s.y > 0.0 && s.y < 1.0 && s.z < 1.0) lit = step(s.z - 0.0015, unpackRGBAToDepth(texture2D(tSh, s.xy))); lit *= mountSh(p);
+          float lit = 1.0; if (s.x > 0.0 && s.x < 1.0 && s.y > 0.0 && s.y < 1.0 && s.z < 1.0) lit = step(s.z - 0.0015, unpackRGBAToDepth(texture2D(tSh, s.xy))); shd += 1.0 - lit; lit *= mountSh(p);
           float d = uDen * (0.35 + 1.3 * n3(p * vec3(0.16, 0.30, 0.16) + vec3(uTime * 0.09, 0.0, uTime * 0.06))) * exp(-max(p.y - uGY - 2.0, 0.0) * 0.055);
           // nebbia d'acqua attorno alle cascate: densa dove batte, più rada salendo
           for (int j = 0; j < 4; j++) { if (j >= uFN) break; vec3 q = p - uFl[j].xyz; vec2 sd = vec2(-uFd[j].y, uFd[j].x); float H = uFl[j].w, l = dot(q.xz, sd), f = dot(q.xz, uFd[j].xy) - 1.2; l = max(abs(l) - uFd[j].z * 0.7, 0.0); float R = 1.6 + H * 0.42; if (q.y < -0.5 || f * f + l * l > R * R * 9.0) continue;
@@ -39,9 +39,9 @@
           for (int j = 0; j < 2; j++) { if (j >= uLkN) break; float y = p.y - uLk[j].w, l = length(p.xz - uLk[j].xy); if (y < -0.4 || y > 9.0 || l > uLk[j].z * 1.7) continue;
             float bk = n3(vec3(p.x * 0.055 + uTime * 0.035, uTime * 0.03, p.z * 0.055 - uTime * 0.02)), wi = n3(vec3(p.x * 0.24 - uTime * 0.10, p.y * 0.55 - uTime * 0.06, p.z * 0.24)); float hg = 0.55 + 2.3 * bk * bk;
             float md = uMist * exp(-max(y, 0.0) / hg) * smoothstep(1.65, 0.75, l / uLk[j].z) * (0.25 + 1.5 * smoothstep(0.25, 0.8, bk * 0.6 + wi * 0.4)) * 0.105; float a = 1.0 - exp(-md * st); fogA += a * trM * (0.35 + 0.65 * lit); trM *= 1.0 - a; d += md; }
-          shd += 1.0 - lit; acc += lit * d * st * tr; tr *= exp(-d * st);
+          acc += lit * d * st * tr; tr *= exp(-d * st);
         }
-        vec3 o = uCol * acc * ph * mix(0.30, 1.25, smoothstep(0.03, 0.40, shd / float(uN))) + uCol * mist * 0.07;
+        vec3 o = uCol * acc * ph * mix(0.17, 1.25, smoothstep(0.03, 0.40, shd / float(uN))); o /= 1.0 + dot(o, vec3(0.3, 0.55, 0.15)) * 0.8; o += uCol * mist * 0.07;
         float an = degrees(acos(clamp(dot(ray, -uSun), -1.0, 1.0))); vec3 bow = exp(-pow((vec3(an) - vec3(42.4, 41.2, 40.0)) / vec3(0.75, 0.8, 0.9), vec3(2.0))); o += uCol * bow * min(mist * 1.6, 0.6) * 0.17;
         o += (uAmbF * 0.95 + uCol * 0.10) * fogA; gl_FragColor = vec4(o, trM);
       }`);
