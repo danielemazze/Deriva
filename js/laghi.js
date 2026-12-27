@@ -27,7 +27,7 @@
           vec2 nt = texture2D(tNormal, vP.xz * 0.11 + uTime * vec2(0.010, 0.007)).xy + texture2D(tNormal, vP.xz * 0.37 - uTime * vec2(0.013, 0.021)).xy - 1.0; nt += (texture2D(tNormal, vP.xz * 0.021 + uTime * 0.002).xy - 0.5) * 0.8;
           vec3 N = normalize(vec3(nt.x * amp * 2.2, 1.0, nt.y * amp * 2.2)); bool un = uUnder > 0.5 && V.y < 0.0; if (un) N = -N; float ndv = max(dot(N, V), 0.0);
           float th0 = max(sz - vZ, 0.0); vec2 ruv = suv + (viewMatrix * vec4(N.x, 0.0, N.z, 0.0)).xy * 0.10 * clamp(th0 * 0.5, 0.0, 1.0); float rz = lin(texture2D(tDepth, ruv).r); if (rz < vZ) { ruv = suv; rz = sz; }
-          float thick = max(rz - vZ, 0.0), vth = thick * max(abs(V.y), 0.10); vec3 refr = texture2D(tScene, ruv).rgb;
+          float thick = max(rz - vZ, 0.0), vth = thick * max(abs(V.y), 0.10); vec3 refr = texture2D(tScene, ruv).rgb; { float sl = dot(refr, vec3(0.3, 0.55, 0.15)), sm = 0.10 + 0.45 * dot(uSunCol, vec3(0.3, 0.55, 0.15)) * 0.35; refr *= min(1.0, sm / max(sl, 1e-4)); } /* sott'acqua il fondo bagnato non luccica */
           { vec2 cp = vP.xz * 1.1; float c = pow(1.0 - abs(vn(cp + uTime * 0.22) - vn(cp * 1.31 - uTime * 0.18 + 5.0)), 10.0); refr += refr * uSunCol * c * 0.7 * sh * exp(-vth * 0.8) * smoothstep(0.05, 0.4, vth); }
           vec3 T = exp(-vec3(0.80, 0.27, 0.30) * (thick * 0.30 + vth * 0.85)); vec3 col = refr * T + vec3(0.018, 0.085, 0.080) * L * (1.0 - T.g);
           vec3 R = reflect(-V, N); R.y = abs(R.y) + 0.01; vec3 refl = skyC(R);
