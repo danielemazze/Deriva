@@ -82,14 +82,14 @@ G.PRESETS = {
   alta: { label: 'Alta', pixel: 1.0, shadows: 2048, godrays: true, view: 5, grass: 1.0, texSize: 1024, waterSeg: 280, fx: true, ao: true },
   ultra: { label: 'Ultra', pixel: 1.25, shadows: 4096, godrays: true, view: 6, grass: 1.4, texSize: 1024, waterSeg: 340, fx: true, ao: true },
 };
-G.VERSION = '1.24';
+G.VERSION = '1.25';
 // novità mostrate nella pagina principale (cambiano a ogni aggiornamento)
-G.NEWS = { v: '1.24', t: 'Rocce e cascate', d: '26 dicembre 2026', items: [
-  ['rombo', 'Rocce tutte nuove: granito, arenaria e basalto a seconda della zona, in gruppi naturali'],
-  ['piccone', 'I filoni di carbone, ferro, oro e ossidiana si vedono sulla roccia'],
-  ['goccia', 'Cascate con pareti di roccia ed edera, spruzzi, ombre e arcobaleno'],
-  ['fiore', 'Muschio, felci ed edera crescono sulle rocce dei boschi'],
-  ['stivale', 'Sulle rocce si può salire: seguono la loro forma vera'],
+G.NEWS = { v: '1.25', t: 'Montagne e laghi', d: '27 dicembre 2026', items: [
+  ['bandiera', 'Montagne vere, con creste, canaloni, pareti a strati e neve in cima'],
+  ['goccia', 'Laghi nuovi con ninfee e canne: l’acqua fa da specchio'],
+  ['nuvola', 'Nebbia bassa sui laghi, più fitta all’alba e al tramonto'],
+  ['bussola', 'Alberi, erba e fiori cambiano da un bioma all’altro'],
+  ['sole', 'Le montagne coprono il sole e le ombre sono più morbide'],
 ] };
 /* versione web (anche per telefono): stesso gioco, pubblicato su GitHub Pages */
 G.WEB_URL = 'danielemazze.github.io/Deriva';

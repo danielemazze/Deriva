@@ -35,6 +35,21 @@ montagne con la neve. Il nome del bioma è accanto all'orologio.
 Nota: i biomi cambiano la forma del mondo, quindi un mondo creato con la
 versione precedente avrà isole diverse da come le ricordavi.
 
+NOVITÀ DELLA 1.25 «Montagne e laghi»
+- Montagne vere al posto delle colline lisce: creste, canaloni, pareti a
+  strati, muschio dove è umido, neve in cima ma non sul ripido.
+- Laghi nuovi con ninfee e canne. In Alta e Ultra l'acqua fa da specchio:
+  si spegne da Impostazioni > «Specchio dei laghi».
+- Nebbia bassa sui laghi, più fitta all'alba e al tramonto.
+- Ogni bioma ha i suoi alberi: abeti innevati, alberi bruciati sul
+  vulcano, acacie, giganti con le liane, zone autunnali nei boschi.
+  Erba e fiori cambiano colore.
+- Le montagne coprono il sole; ombre vicine più morbide.
+- Mondi già iniziati: dove hai costruito il terreno resta com'era.
+  Villaggi, castelli e fiumi non si spostano. Lontano dalle tue case
+  compaiono montagne e laghi.
+- In partita con amici serve la stessa versione per tutti.
+
 NOVITÀ DELLA 1.24 «Rocce e cascate»
 - Rocce tutte nuove: massi, blocchi spaccati, lastre, speroni e ghiaia.
   Granito in montagna, arenaria nel deserto, basalto sul vulcano; bagnate

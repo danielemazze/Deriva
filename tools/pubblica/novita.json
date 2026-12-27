@@ -1,22 +1,22 @@
 {
- "v": "1.24",
- "name": "Rocce e cascate",
+ "v": "1.25",
+ "name": "Montagne e laghi",
  "exe": "1.21.1",
- "date": "26 dicembre 2026",
- "sum": "Rocce fotorealistiche diverse in ogni zona e cascate con pareti di roccia, edera e arcobaleno.",
+ "date": "27 dicembre 2026",
+ "sum": "Montagne vere, laghi a specchio con la nebbia, ombre morbide e una vegetazione diversa in ogni bioma.",
  "items": [
-  "Le rocce sono tutte nuove: massi, blocchi spaccati, lastre, speroni e ghiaia, trenta forme invece di sei.",
-  "Ogni zona ha la sua pietra: granito in montagna, arenaria nel deserto, basalto nero sul vulcano, pietra grigia nei boschi e sulle coste. Sulla riva sono bagnate, al freddo hanno la neve sopra.",
-  "Stanno in gruppi, con un masso grande e i pezzi attorno, di più su pendii, creste e coste. Ci si può salire sopra.",
-  "Sulle rocce dei boschi crescono muschio, felci ed edera.",
-  "I filoni di carbone, ferro, oro e ossidiana si vedono sulla pietra.",
-  "Le cascate hanno una parete di roccia con edera e felci, l’acqua cade a fili, gli alberi fanno ombra su spruzzi e nebbia, e con il sole alle spalle compare l’arcobaleno. Di notte la pozza fa una luce tenue.",
-  "Nei mondi già iniziati le rocce sono in posti nuovi, ma non nascono sopra le tue costruzioni."
+  "Le colline lisce sono diventate montagne: creste, canaloni, gradoni e punte. Sulle pareti si vedono strati e crepe, il muschio cresce dove è umido e la neve non resta sul ripido.",
+  "Ci sono laghi nuovi, con ninfee e canne sulle rive. In Alta e Ultra l’acqua riflette alberi, cielo e nuvole; si spegne dalle impostazioni («Specchio dei laghi»).",
+  "Sui laghi c’è una nebbia bassa, a banchi, più fitta all’alba e al tramonto.",
+  "Ogni bioma ha i suoi alberi: abeti innevati, alberi bruciati sul vulcano, acacie in savana, giganti con le liane nella foresta pluviale, zone autunnali nei boschi. Erba e fiori cambiano colore.",
+  "Le montagne coprono il sole e mettono in ombra la valle. Le ombre vicine sfumano con la distanza.",
+  "I petali e le foglie si illuminano quando il sole è dietro.",
+  "Nei mondi già iniziati il terreno dove hai costruito resta com’era; villaggi, castelli e fiumi non si spostano. Lontano dalle tue case compaiono montagne e laghi."
  ],
- "hero": "foto/hero_1.24.jpg",
+ "hero": "foto/hero_1.25.jpg",
  "foto": [
-  "foto/cascata_124.jpg",
-  "foto/deserto_124.jpg",
-  "foto/bosco_124.jpg"
+  "foto/montagne_125.jpg",
+  "foto/neve_125.jpg",
+  "foto/ombra_125.jpg"
  ]
 }
