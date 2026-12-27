@@ -81,7 +81,7 @@
     if (!best) return;
     const w = Math.max(64, Math.round(G.rtSize[0] * 0.5)), h = Math.max(64, Math.round(G.rtSize[1] * 0.5));
     if (!rt || rt.width !== w || rt.height !== h) { if (rt) { rt.depthTexture.dispose(); rt.dispose(); } rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType }); rt.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); X.tMir.value = rt.texture; X.tMirD.value = rt.depthTexture; fr = 0; X.uMirY.value = -999; }
-    X.uMirK.value = 1; const pre = S.preset === 'custom' ? S.basePreset : S.preset; if (fr++ % (pre === 'ultra' ? 1 : 2) && X.uMirY.value === best.level) return; // in Alta a fotogrammi alterni
+    X.uMirK.value = 1; if (fr++ % 2 === 0 && X.uMirY.value === best.level) return; // a fotogrammi alterni, mai insieme alle ombre
     if (!vc) vc = new THREE.PerspectiveCamera();
     _r.set(best.x, best.level, best.z); _c.setFromMatrixPosition(cam.matrixWorld); _rot.extractRotation(cam.matrixWorld);
     _v.subVectors(_r, _c).reflect(_n).negate().add(_r); _l.set(0, 0, -1).applyMatrix4(_rot).add(_c); _t.subVectors(_r, _l).reflect(_n).negate().add(_r);

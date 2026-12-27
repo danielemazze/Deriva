@@ -797,28 +797,76 @@
       depthTest: false, depthWrite: false, uniforms: { t: { value: null }, uRes: { value: new THREE.Vector2() } }, vertexShader: QUAD_VS,
       fragmentShader: `
         uniform sampler2D t; uniform vec2 uRes; varying vec2 vUv;
+        // bordi puliti seguendo ogni bordo fino ai suoi estremi (metodo FXAA 3 "quality"): niente puntini sui fili sottili
+        float Y(vec2 p){ return sqrt(dot(texture2D(t, p).rgb, vec3(0.299, 0.587, 0.114))); }
         void main(){
-          vec2 px = 1.0 / uRes;
-          vec3 rgbNW = texture2D(t, vUv + vec2(-1.,-1.)*px).rgb, rgbNE = texture2D(t, vUv + vec2(1.,-1.)*px).rgb;
-          vec3 rgbSW = texture2D(t, vUv + vec2(-1.,1.)*px).rgb, rgbSE = texture2D(t, vUv + vec2(1.,1.)*px).rgb;
-          vec4 M = texture2D(t, vUv);
-          vec3 L = vec3(0.299,0.587,0.114);
-          float lNW = dot(rgbNW,L), lNE = dot(rgbNE,L), lSW = dot(rgbSW,L), lSE = dot(rgbSE,L), lM = dot(M.rgb,L);
-          float lMin = min(lM, min(min(lNW,lNE), min(lSW,lSE))), lMax = max(lM, max(max(lNW,lNE), max(lSW,lSE)));
-          vec2 dir = vec2(-((lNW+lNE)-(lSW+lSE)), ((lNW+lSW)-(lNE+lSE)));
-          float red = max((lNW+lNE+lSW+lSE)*0.03125, 1.0/128.0);
-          float rcp = 1.0/(min(abs(dir.x), abs(dir.y)) + red);
-          dir = clamp(dir*rcp, vec2(-8.0), vec2(8.0)) * px;
-          vec3 A = 0.5*(texture2D(t, vUv + dir*(1./3.-.5)).rgb + texture2D(t, vUv + dir*(2./3.-.5)).rgb);
-          vec3 B = A*0.5 + 0.25*(texture2D(t, vUv + dir*-0.5).rgb + texture2D(t, vUv + dir*0.5).rgb);
-          float lB = dot(B, L);
-          gl_FragColor = vec4((lB < lMin || lB > lMax) ? A : B, 1.0);
+          vec2 px = 1.0 / uRes; vec3 M = texture2D(t, vUv).rgb; float m = sqrt(dot(M, vec3(0.299, 0.587, 0.114)));
+          float d = Y(vUv + vec2(0., -px.y)), u = Y(vUv + vec2(0., px.y)), l = Y(vUv + vec2(-px.x, 0.)), r = Y(vUv + vec2(px.x, 0.));
+          float mn = min(m, min(min(d, u), min(l, r))), mx = max(m, max(max(d, u), max(l, r))), rg = mx - mn;
+          if (rg < max(0.03, mx * 0.11)) { gl_FragColor = vec4(M, 1.0); return; }
+          float dl = Y(vUv - px), ur = Y(vUv + px), ul = Y(vUv + vec2(-px.x, px.y)), dr = Y(vUv + vec2(px.x, -px.y));
+          float eh = abs(dl + ul - 2. * l) + abs(d + u - 2. * m) * 2. + abs(dr + ur - 2. * r), ev = abs(ul + ur - 2. * u) + abs(l + r - 2. * m) * 2. + abs(dl + dr - 2. * d);
+          bool hz = eh >= ev; float a = hz ? d : l, b = hz ? u : r, ga = abs(a - m), gb = abs(b - m), st = hz ? px.y : px.x, gs = 0.25 * max(ga, gb), av;
+          if (ga >= gb) { st = -st; av = 0.5 * (a + m); } else av = 0.5 * (b + m);
+          vec2 c = vUv, o = hz ? vec2(px.x, 0.) : vec2(0., px.y); if (hz) c.y += st * 0.5; else c.x += st * 0.5;
+          vec2 p1 = c - o, p2 = c + o; float e1 = Y(p1) - av, e2 = Y(p2) - av; bool k1 = abs(e1) >= gs, k2 = abs(e2) >= gs;
+          for (int i = 0; i < 6; i++) { if (k1 && k2) break; float q = i < 1 ? 1.5 : i < 4 ? 2.0 : 4.0;
+            if (!k1) { p1 -= o * q; e1 = Y(p1) - av; k1 = abs(e1) >= gs; } if (!k2) { p2 += o * q; e2 = Y(p2) - av; k2 = abs(e2) >= gs; } }
+          float d1 = hz ? vUv.x - p1.x : vUv.y - p1.y, d2 = hz ? p2.x - vUv.x : p2.y - vUv.y; bool n1 = d1 < d2;
+          float off = ((n1 ? e1 : e2) < 0.0) != (m < av) ? 0.5 - min(d1, d2) / (d1 + d2) : 0.0;
+          float s = clamp(abs((2. * (d + u + l + r) + dl + dr + ul + ur) / 12. - m) / rg, 0., 1.); s = s * s * (3. - 2. * s); off = max(off, s * s * 0.75);
+          vec2 f = vUv; if (hz) f.y += off * st; else f.x += off * st;
+          gl_FragColor = vec4(texture2D(t, f).rgb, 1.0);
+        }`,
+    });
+    /* ricostruzione dell'immagine (AMD FidelityFX Super Resolution 1.0, licenza MIT):
+       la scena si disegna a meno pixel, poi EASU la porta alla risoluzione dello schermo seguendo i bordi
+       e RCAS ne recupera la nitidezza. Costa molto meno che disegnare tutti i pixel. */
+    const easu = new THREE.ShaderMaterial({
+      depthTest: false, depthWrite: false, uniforms: { t: { value: null }, uK: { value: new THREE.Vector2(1, 1) } }, vertexShader: QUAD_VS,
+      fragmentShader: `
+        uniform highp sampler2D t; uniform vec2 uK;
+        void tap(inout vec3 aC, inout float aW, vec2 o, vec2 dir, vec2 len, float lob, float clp, vec3 c){
+          vec2 v = vec2(dot(o, dir), dot(o, vec2(-dir.y, dir.x))) * len; float d2 = min(dot(v, v), clp);
+          float wB = 0.4 * d2 - 1.0, wA = lob * d2 - 1.0; wB *= wB; wA *= wA; wB = 1.5625 * wB - 0.5625; float w = wB * wA; aC += c * w; aW += w; }
+        void edge(inout vec2 dir, inout float len, float w, float lA, float lB, float lC, float lD, float lE){
+          float x = lD - lB, mx = max(abs(lD - lC), abs(lC - lB)); dir.x += x * w; float l = clamp(abs(x) / max(mx, 1e-5), 0.0, 1.0); len += l * l * w;
+          float y = lE - lA, my = max(abs(lE - lC), abs(lC - lA)); dir.y += y * w; l = clamp(abs(y) / max(my, 1e-5), 0.0, 1.0); len += l * l * w; }
+        float lu(vec3 c){ return c.r * 0.5 + c.g + c.b * 0.5; }
+        void main(){
+          vec2 pp = gl_FragCoord.xy * uK - 0.5, fp = floor(pp); pp -= fp; ivec2 q = ivec2(fp), mxp = textureSize(t, 0) - 1;
+          #define F(x, y) texelFetch(t, clamp(q + ivec2(x, y), ivec2(0), mxp), 0).rgb
+          vec3 b = F(0,-1), c = F(1,-1), e = F(-1,0), f = F(0,0), g = F(1,0), h = F(2,0), i = F(-1,1), j = F(0,1), k = F(1,1), l = F(2,1), n = F(0,2), o = F(1,2);
+          float bL = lu(b), cL = lu(c), eL = lu(e), fL = lu(f), gL = lu(g), hL = lu(h), iL = lu(i), jL = lu(j), kL = lu(k), lL = lu(l), nL = lu(n), oL = lu(o);
+          vec2 dir = vec2(0.0); float len = 0.0;
+          edge(dir, len, (1.0 - pp.x) * (1.0 - pp.y), bL, eL, fL, gL, jL); edge(dir, len, pp.x * (1.0 - pp.y), cL, fL, gL, hL, kL);
+          edge(dir, len, (1.0 - pp.x) * pp.y, fL, iL, jL, kL, nL); edge(dir, len, pp.x * pp.y, gL, jL, kL, lL, oL);
+          float dr = dot(dir, dir); if (dr < 1.0 / 32768.0) dir = vec2(1.0, 0.0); else dir *= inversesqrt(dr);
+          len *= 0.5; len *= len; float st = 1.0 / max(abs(dir.x), abs(dir.y));
+          vec2 len2 = vec2(1.0 + (st - 1.0) * len, 1.0 - 0.5 * len); float lob = 0.5 + (0.21 - 0.5) * len, clp = 1.0 / lob; vec3 aC = vec3(0.0); float aW = 0.0;
+          #define P(x, y, s) tap(aC, aW, vec2(x, y) - pp, dir, len2, lob, clp, s);
+          P(0.,-1.,b) P(1.,-1.,c) P(-1.,1.,i) P(0.,1.,j) P(0.,0.,f) P(-1.,0.,e) P(1.,1.,k) P(2.,1.,l) P(2.,0.,h) P(1.,0.,g) P(1.,2.,o) P(0.,2.,n)
+          gl_FragColor = vec4(clamp(aC / aW, min(min(f, g), min(j, k)), max(max(f, g), max(j, k))), 1.0);
+        }`,
+    });
+    const rcas = new THREE.ShaderMaterial({
+      depthTest: false, depthWrite: false, uniforms: { t: { value: null }, uSharp: { value: 0.55 } }, vertexShader: QUAD_VS,
+      fragmentShader: `
+        uniform highp sampler2D t; uniform float uSharp;
+        void main(){
+          ivec2 q = ivec2(gl_FragCoord.xy), m = textureSize(t, 0) - 1;
+          #define F(x, y) texelFetch(t, clamp(q + ivec2(x, y), ivec2(0), m), 0).rgb
+          vec3 b = F(0,-1), d = F(-1,0), e = F(0,0), f = F(1,0), h = F(0,1);
+          vec3 mn = min(min(b, d), min(f, h)), mx = max(max(b, d), max(f, h));
+          vec3 hMin = min(mn, e) / max(4.0 * mx, 1e-4), hMax = (1.0 - max(mx, e)) / min(4.0 * mn - 4.0, -1e-4);
+          vec3 L = max(-hMin, hMax); float lobe = max(-0.1875, min(max(L.r, max(L.g, L.b)), 0.0)) * uSharp;
+          gl_FragColor = vec4((lobe * (b + d + f + h) + e) / (4.0 * lobe + 1.0), 1.0);
         }`,
     });
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), copy);
     quad.frustumCulled = false;
     const scene = new THREE.Scene(); scene.add(quad);
     const cam = new THREE.Camera();
-    return { copy, post, fxaa, quad, scene, cam };
+    return { copy, post, fxaa, easu, rcas, quad, scene, cam };
   };
 })();

@@ -79,17 +79,17 @@ G.PRESETS = {
   minima: { label: 'Minima', pixel: 0.7, shadows: 0, godrays: false, view: 2, grass: 0.12, texSize: 512, waterSeg: 110, fx: false, ao: false },
   bassa: { label: 'Bassa', pixel: 0.75, shadows: 0, godrays: false, view: 3, grass: 0.3, texSize: 512, waterSeg: 150, fx: false, ao: false },
   media: { label: 'Media', pixel: 1.0, shadows: 1024, godrays: true, view: 4, grass: 0.65, texSize: 512, waterSeg: 220, fx: true, ao: true },
-  alta: { label: 'Alta', pixel: 1.0, shadows: 2048, godrays: true, view: 5, grass: 1.0, texSize: 1024, waterSeg: 280, fx: true, ao: true },
-  ultra: { label: 'Ultra', pixel: 1.25, shadows: 4096, godrays: true, view: 6, grass: 1.4, texSize: 1024, waterSeg: 340, fx: true, ao: true },
+  alta: { label: 'Alta', pixel: 0.85, shadows: 2048, godrays: true, view: 5, grass: 1.0, texSize: 1024, waterSeg: 280, fx: true, ao: true },
+  ultra: { label: 'Ultra', pixel: 0.8, shadows: 3072, godrays: true, view: 6, grass: 1.4, texSize: 1024, waterSeg: 340, fx: true, ao: true },
 };
-G.VERSION = '1.25';
+G.VERSION = '1.26';
 // novità mostrate nella pagina principale (cambiano a ogni aggiornamento)
-G.NEWS = { v: '1.25', t: 'Montagne e laghi', d: '27 dicembre 2026', items: [
-  ['bandiera', 'Montagne vere, con creste, canaloni, pareti a strati e neve in cima'],
-  ['goccia', 'Laghi nuovi con ninfee e canne: l’acqua fa da specchio'],
-  ['nuvola', 'Nebbia bassa sui laghi, più fitta all’alba e al tramonto'],
-  ['bussola', 'Alberi, erba e fiori cambiano da un bioma all’altro'],
-  ['sole', 'Le montagne coprono il sole e le ombre sono più morbide'],
+G.NEWS = { v: '1.26', t: 'Ultra leggera', d: '27 dicembre 2026', items: [
+  ['corsa', 'La grafica Ultra pesa molto meno: a ogni immagine il gioco disegna circa la metà'],
+  ['occhio', 'Immagine ricostruita alla risoluzione dello schermo, con bordi più puliti'],
+  ['bussola', 'Molti meno scatti quando si esplora, si scava e si entra nelle grotte'],
+  ['sole', 'Se il PC fatica, la grafica adattiva cala prima dove si nota meno'],
+  ['fiore', 'Corrette le felci che a volte diventavano nere'],
 ] };
 /* versione web (anche per telefono): stesso gioco, pubblicato su GitHub Pages */
 G.WEB_URL = 'danielemazze.github.io/Deriva';

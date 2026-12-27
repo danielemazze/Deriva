@@ -78,14 +78,14 @@
           p0 = mix(p0, cc, ${flower ? '0.0' : 'mix(0.30, 0.74, sp) * sqrt(r1.z)'}); g.x = gCell(tGM, p0, uGM).x;
           float dist = distance(vec3(p0.x, g.x, p0.y), uGCam);
           float rank = (float(gB) + 0.5) / float(uN) * tl.w;             // posto in classifica: lontano restano solo i primi
-          float dens = dist < 6.0 ? 1.0 : pow(6.0 / dist, 1.08);
+          float dens = dist < 5.0 ? 1.0 : pow(5.0 / dist, 1.2);
           float vis = smoothstep(0.0, 0.12, dens * 1.12 - rank) * step(0.001, g.y);
           vis *= smoothstep(uGDist, uGDist * 0.72, dist);
-          ${flower ? `float fz = gN(p0 * 0.055 + 40.0) * 0.6 + gN(p0 * 0.21 + 9.0) * 0.4; vis *= step(r2.z, smoothstep(0.48, 0.82, fz) * g.y * (1.0 - 0.85 * bx.w) * (1.0 - 0.45 * bio.z) * (1.0 + 0.8 * bx.x)) * step(dist, uGDist * 0.8) * step(bx.y, 0.45) * step(bx.z, 0.2);`
+          ${flower ? `float fz = gN(p0 * 0.055 + 40.0) * 0.6 + gN(p0 * 0.21 + 9.0) * 0.4; vis *= step(r2.z, smoothstep(0.48, 0.82, fz) * g.y * (1.0 - 0.85 * bx.w) * (1.0 - 0.45 * bio.z) * (1.0 + 0.8 * bx.x)) * step(dist, uGDist * 0.58) * step(bx.y, 0.45) * step(bx.z, 0.2);`
             : 'vis *= step(r2.z, g.y); vis *= step(gH(ci + 3.3), mix(1.0, 0.42, sp));'} // nei climi duri l'erba sta a ciuffi staccati
           float dry1 = step(0.93 - 0.25 * max(bio.y * 0.6, sp), r2.x), tall = step(0.965 - 0.075 * smoothstep(0.5, 1.0, bio.y), r2.y);
           float bh = (0.30 + 0.32 * r1.z + 0.22 * ch) * g.z * (1.0 + tall * 0.55) * vis;
-          float bw = (0.0090 + 0.0080 * r2.y) * inversesqrt(clamp(dens * mix(0.32, 1.0, uGM.w), 0.03, 1.0)) * mix(1.0, 1.25, step(40.0, dist)) * step(0.001, vis);
+          float bw = (0.0090 + 0.0080 * r2.y) * pow(clamp(dens * mix(0.32, 1.0, uGM.w), 0.03, 1.0), -0.6) * mix(1.0, 1.25, step(40.0, dist)) * step(0.001, vis);
           bw *= clamp(g.z, 0.45, 1.0) * (1.0 + 0.85 * bio.x) * (1.0 - 0.28 * sp);
           bw = max(bw, dist * 0.00115) * step(0.001, vis);
           ${flower ? 'bh = (0.30 + 0.24 * r1.z) * (0.7 + 0.3 * g.z) * vis; bw = 0.005 * step(0.001, vis);' : ''}
@@ -113,7 +113,7 @@
           vec3 toC = normalize(uGCam - vec3(p0.x, g.x + 0.3, p0.y));
           vec2 cs = normalize(vec2(toC.z, -toC.x) + 1e-4), sd0 = vec2(fd.y, -fd.x); if (dot(cs, sd0) < 0.0) cs = -cs;
           vec3 side = normalize(vec3(mix(sd0, cs, 0.5), 0.0).xzy); side = normalize(side - tang * dot(side, tang));
-          float wt = position.x * bw * (1.0 - pow(t, 1.8) * 0.94);
+          float wt = position.x * max(bw * (1.0 - pow(t, 1.8) * 0.94), min(bw, dist * 0.0008)); // punte mai più sottili di un pixel
           vec3 fN = normalize(cross(side, tang)); if (fN.y < 0.0) fN = -fN;
           vec3 gPos = vec3(p0.x, g.x - 0.02, p0.y) + cpos + side * wt;
           vec3 objectNormal = normalize(fN * 0.45 + side * position.x * 0.32 + vec3(0.0, 0.95, 0.0));
@@ -171,27 +171,30 @@
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length), 3));
     g.setIndex(idx); g._maxInstanceCount = 1e9; g.instanceCount = 0; return g;
   }
-  function flowerGeo() {
-    const pos = [], pet = [], idx = []; const S = 3;
+  // lo = da lontano: gambo dritto, petali di due triangoli, niente bottone
+  function flowerGeo(lo) {
+    const pos = [], pet = [], idx = []; const S = lo ? 1 : 3;
     for (let i = 0; i <= S; i++) { pos.push(-1, i / S, 0, 1, i / S, 0); pet.push(-1, -1); }
     for (let i = 0; i < S; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
-    for (let k = 0; k < 6; k++) { const b = pos.length / 3; for (const [x, y] of [[0, 0.1], [-0.8, 0.62], [0.8, 0.62], [-0.45, 0.95], [0.45, 0.95]]) { pos.push(x, y, 0); pet.push(k); } idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2, b + 2, b + 3, b + 4); }
-    const b = pos.length / 3; for (let i = 0; i < 6; i++) { const a = i / 6 * 6.2832; pos.push(Math.cos(a), 1, Math.sin(a)); pet.push(6); } for (let i = 1; i < 5; i++) idx.push(b, b + i, b + i + 1);
+    if (lo) for (let k = 0; k < 6; k++) { const b = pos.length / 3; for (const [x, y] of [[0, 0.1], [-0.8, 0.66], [0.8, 0.66], [0, 1.02]]) { pos.push(x, y, 0); pet.push(k); } idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
+    else for (let k = 0; k < 6; k++) { const b = pos.length / 3; for (const [x, y] of [[0, 0.1], [-0.8, 0.62], [0.8, 0.62], [-0.45, 0.95], [0.45, 0.95]]) { pos.push(x, y, 0); pet.push(k); } idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2, b + 2, b + 3, b + 4); }
+    if (!lo) { const b = pos.length / 3; for (let i = 0; i < 6; i++) { const a = i / 6 * 6.2832; pos.push(Math.cos(a), 1, Math.sin(a)); pet.push(6); } for (let i = 1; i < 5; i++) idx.push(b, b + i, b + i + 1); }
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length), 3)); g.setAttribute('aPet', new THREE.Float32BufferAttribute(pet, 1));
     g.setIndex(idx); g._maxInstanceCount = 1e9; g.instanceCount = 0; return g;
   }
 
   /* ---------------- anelli di dettaglio ---------------- */
-  const RINGS = [{ r: 9, k: 1, seg: 5 }, { r: 19, k: 0.73, seg: 3 }, { r: 37, k: 0.33, seg: 2 }, { r: 56, k: 0.16, seg: 1 }, { r: 1e9, k: 0.10, seg: 1 }];
-  let rings = null, flow = null;
+  // k = quota di fili che si vede ancora a quella distanza (deve seguire "dens" nello shader: 1.12 * (5 / r)^1.2)
+  const RINGS = [{ r: 8, k: 1, seg: 4 }, { r: 16, k: 0.64, seg: 3 }, { r: 32, k: 0.28, seg: 2 }, { r: 52, k: 0.122, seg: 1 }, { r: 1e9, k: 0.068, seg: 1 }];
+  let rings = null, flow = null, flowF = null;
   function mkRing(geo, flower) {
     const data = new Float32Array(MAXT * 4), tex = new THREE.DataTexture(data, 32, MAXT / 32, THREE.RGBAFormat, THREE.FloatType); tex.needsUpdate = true;
     const mat = bladeMat(flower); mat.userData = { tTile: { value: tex }, uN: { value: 1 } };
     const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.castShadow = false; mesh.renderOrder = -1; mesh.visible = false; mesh.matrixAutoUpdate = false;
     G.scene.add(mesh); return { mesh, mat, data, tex, n: 0 };
   }
-  PR.init = function () { if (rings) return; rings = RINGS.map((q) => mkRing(bladeGeo(q.seg), false)); flow = mkRing(flowerGeo(), true); PR.ready = true; };
-  PR.meshes = () => (rings ? rings.concat(flow).map((r) => r.mesh) : []);
+  PR.init = function () { if (rings) return; rings = RINGS.map((q) => mkRing(bladeGeo(q.seg), false)); flow = mkRing(flowerGeo(), true); flowF = mkRing(flowerGeo(true), true); PR.ready = true; };
+  PR.meshes = () => (rings ? rings.concat(flow, flowF).map((r) => r.mesh) : []);
 
   /* ---------------- mappa del prato (4×4 blocchi attorno al giocatore) ---------------- */
   let map = null, mN = 0, side = 0, slots = new Map(), tmax = new Map(), ver = 0;
@@ -265,7 +268,7 @@ const q4 = (v, m) => Math.round(G.clamp(v, 0, 1) * m);
     const S = G.settings, dens = S.grass * (G.dyn && G.dyn.grassK || 1);
     if (!PR.ready) return;
     const on = dens > 0;
-    for (const r of rings) r.mesh.visible = false; flow.mesh.visible = false;
+    for (const r of rings) r.mesh.visible = false; flow.mesh.visible = flowF.mesh.visible = false;
     U.uGM.value.w = on ? Math.min(1, dens * 1.5) : 0;
     if (!on) return;
     const N = G.World.res();
@@ -287,7 +290,7 @@ const q4 = (v, m) => Math.round(G.clamp(v, 0, 1) * m);
     { const p = U.uPush.value; for (const v of p) v.w = 0; if (P && !P.boat && !P.fly && G.started) p[0].set(P.pos.x, P.pos.y, P.pos.z, P.crouch ? 1.25 : 0.95); let k = 1; if (G.Entities && G.Entities.list) for (const a of G.Entities.list) { if (k > 3) break; const st = a.st; if (!st || st.x === undefined || Math.abs(st.x - cam.position.x) > 16 || Math.abs(st.z - cam.position.z) > 16) continue; p[k++].set(st.x, G.World.groundAt(st.x, st.z), st.z, 0.8); } }
     cam.updateMatrixWorld(); _pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); _fr.setFromProjectionMatrix(_pm);
     const NB = Math.max(200, Math.round(TILE * TILE * 185 * Math.min(1.5, dens))), T = Math.ceil(dist / TILE), tx = Math.floor(cam.position.x / TILE), tz = Math.floor(cam.position.z / TILE);
-    for (const r of rings) r.n = 0; flow.n = 0;
+    for (const r of rings) r.n = 0; flow.n = flowF.n = 0;
     for (let j = -T; j <= T; j++) for (let i = -T; i <= T; i++) {
       const m = tmax.get((tx + i) + ',' + (tz + j)); if (!m || m[0] <= 0.01) continue;
       const cx = (tx + i + 0.5) * TILE, cz = (tz + j + 0.5) * TILE, d = Math.hypot(cx - cam.position.x, m[1] - cam.position.y, cz - cam.position.z) - TILE * 0.71;
@@ -295,10 +298,10 @@ const q4 = (v, m) => Math.round(G.clamp(v, 0, 1) * m);
       _sp.center.set(cx, m[1], cz); if (!_fr.intersectsSphere(_sp)) continue;
       let q = 0; while (d > RINGS[q].r) q++;
       const r = rings[q]; if (r.n < MAXT) { r.data[r.n * 4] = tx + i; r.data[r.n * 4 + 1] = tz + j; r.data[r.n * 4 + 3] = RINGS[q].k; r.n++; }
-      if (d < dist * 0.7 && flow.n < MAXT) { flow.data[flow.n * 4] = tx + i; flow.data[flow.n * 4 + 1] = tz + j; flow.data[flow.n * 4 + 3] = 0.02; flow.n++; }
+      const f = d < 11 ? flow : flowF; if (d < dist * 0.58 && f.n < MAXT) { f.data[f.n * 4] = tx + i; f.data[f.n * 4 + 1] = tz + j; f.data[f.n * 4 + 3] = 0.02; f.n++; }
     }
     PR.count = 0;
     const put = (r, n) => { r.mesh.visible = r.n > 0; if (!r.n) return; r.tex.needsUpdate = true; r.mat.userData.uN.value = n; r.mesh.geometry.instanceCount = r.n * n; PR.count += r.n * n; };
-    rings.forEach((r, q) => put(r, Math.round(NB * RINGS[q].k))); put(flow, Math.max(20, Math.round(TILE * TILE * 6 * Math.min(1.3, dens))));
+    rings.forEach((r, q) => put(r, Math.round(NB * RINGS[q].k))); { const nf = Math.max(20, Math.round(TILE * TILE * 6 * Math.min(1.3, dens))); put(flow, nf); put(flowF, nf); }
   };
 })();

@@ -500,7 +500,9 @@
   };
 
   /* ---------- cactus: saguaro con costole, e cactus a botte ---------- */
+  let loRib = false; // modelli da lontano: metà coste e pochi segmenti
   function ribbed(h, r0, r1, ribs, seg, cap) {
+    if (loRib) { ribs = Math.max(4, Math.round(ribs / 2.6)); seg = Math.max(1, Math.round(seg / 4)); }
     const g = new THREE.CylinderGeometry(r1, r0, h, ribs * 2, seg, !cap);
     const p = g.attributes.position;
     for (let i = 0; i < p.count; i++) {
@@ -514,7 +516,8 @@
     g.computeVertexNormals();
     return g;
   }
-  M.cactus = function (seed) {
+  M.cactus = function (seed, lo) { loRib = !!lo; try { return cactus(seed); } finally { loRib = false; } };
+  const cactus = function (seed) {
     const rnd = G.mulberry32(seed);
     const parts = [];
     const green = () => { const j = 0.85 + rnd() * 0.25; return [0.55 * j, 0.78 * j, 0.42 * j]; };
@@ -535,7 +538,7 @@
       const a = (i / na) * Math.PI * 2 + rnd() * 0.8, y0 = H * (0.35 + rnd() * 0.3), out = 0.38 + rnd() * 0.25, up = 0.6 + rnd() * 1.1, r = R * 0.68;
       const elbow = ribbed(out, r, r, 10, 2, false); elbow.rotateZ(Math.PI / 2); elbow.translate(out / 2 + R * 0.6, 0, 0);
       const arm = ribbed(up, r, r * 0.9, 10, 6, true); arm.translate(out + R * 0.6, up / 2, 0);
-      const knee = new THREE.SphereGeometry(r * 1.02, 10, 6); knee.translate(out + R * 0.6, 0, 0);
+      const knee = new THREE.SphereGeometry(r * 1.02, loRib ? 6 : 10, loRib ? 4 : 6); knee.translate(out + R * 0.6, 0, 0);
       for (const g of [elbow, arm, knee]) { g.rotateY(a); g.translate(0, y0, 0); c = green(); M.colorize(g, c[0], c[1], c[2]); parts.push(g); }
     }
     // fiori sulla cima, a volte

@@ -20,7 +20,7 @@
       const k = ck(ix, iz); let l = D.cells.get(k); if (!l) D.cells.set(k, (l = [])); l.push(i); D.dirty.add(k);
     }
   }
-  D.reset = function () { for (const m of D.meshes.values()) { G.scene.remove(m); m.geometry.dispose(); } D.list = []; D.cells.clear(); D.meshes.clear(); D.dirty.clear(); D.uniformDirty = true; if (D.genKeys) D.genKeys.clear(); D.extraVeins = []; if (D.clearGems) D.clearGems(); };
+  D.reset = function () { job = null; for (const m of D.meshes.values()) { G.scene.remove(m); m.geometry.dispose(); } D.list = []; D.cells.clear(); D.meshes.clear(); D.dirty.clear(); D.uniformDirty = true; if (D.genKeys) D.genKeys.clear(); D.extraVeins = []; if (D.clearGems) D.clearGems(); };
   D.load = function (arr) { D.reset(); for (const s of arr || []) D.add(s, true); };
   // le gallerie delle miniere (gen) nascono dal mondo stesso: non si salvano
   D.serialize = () => D.list.filter((s) => !s[4]).map((s) => s.slice(0, 4).map((v) => +v.toFixed(2)));
@@ -240,24 +240,27 @@
     return mat;
   }
   D.material = () => material();
-  function buildCell(k) {
-    const old = D.meshes.get(k); if (old) { G.scene.remove(old); old.geometry.dispose(); D.meshes.delete(k); }
-    const l = D.cells.get(k); if (!l || !l.length) return;
+  // il lavoro è a tappe (yield): D.update ne fa un pezzetto per fotogramma, così avvicinarsi a una grotta non dà scatti
+  function* buildCell(k) {
+    const drop = () => { const old = D.meshes.get(k); if (old) { G.scene.remove(old); old.geometry.dispose(); D.meshes.delete(k); } };
+    const l = (D.cells.get(k) || []).slice(); if (!l.length) { drop(); return; }
     const [ix, iz] = k.split(',').map(Number);
     // limiti verticali dalle sfere
     let y0 = Infinity, y1 = -Infinity;
     for (const i of l) { const s = D.list[i], r = Math.abs(s[3]); y0 = Math.min(y0, s[1] - r - 1); y1 = Math.max(y1, s[1] + r + 1); }
     const X0 = ix * CELL - VOX, Z0 = iz * CELL - VOX, Y0 = Math.floor(y0 / VOX) * VOX;
     const NX = Math.ceil((CELL + 2 * VOX) / VOX) + 1, NZ = NX, NY = Math.ceil((y1 - Y0) / VOX) + 1;
-    const hh = new Float32Array(NX * NZ); for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) hh[j * NX + i] = G.heightAt(X0 + i * VOX, Z0 + j * VOX);
+    const hh = new Float32Array(NX * NZ); for (let j = 0; j < NZ; j++) { for (let i = 0; i < NX; i++) hh[j * NX + i] = G.heightAt(X0 + i * VOX, Z0 + j * VOX); yield; }
+    // altezza del terreno dentro la cella: dalla griglia già calcolata (heightAt costa molto)
+    const hI = (x, z) => { const u = Math.max(0, Math.min(NX - 1.001, (x - X0) / VOX)), v = Math.max(0, Math.min(NZ - 1.001, (z - Z0) / VOX)), i = u | 0, j = v | 0, a = u - i, b = v - j, q = j * NX + i; return (hh[q] * (1 - a) + hh[q + 1] * a) * (1 - b) + (hh[q + NX] * (1 - a) + hh[q + NX + 1] * a) * b; };
     const den = new Float32Array(NX * NY * NZ), at = (i, j, kk) => (kk * NY + j) * NX + i;
-    for (let kk = 0; kk < NZ; kk++) for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) den[at(i, j, kk)] = D.density(X0 + i * VOX, Y0 + j * VOX, Z0 + kk * VOX, hh[kk * NX + i]);
+    for (let kk = 0; kk < NZ; kk++) { for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) den[at(i, j, kk)] = D.density(X0 + i * VOX, Y0 + j * VOX, Z0 + kk * VOX, hh[kk * NX + i]); yield; }
     // un vertice per ogni cubo attraversato dalla superficie
     const vid = new Int32Array((NX - 1) * (NY - 1) * (NZ - 1)).fill(-1), cid = (i, j, kk) => (kk * (NY - 1) + j) * (NX - 1) + i;
     const pos = [], nor = [], dep = [], col = [];
     const E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
     const cv = new Float32Array(8);
-    for (let kk = 0; kk < NZ - 1; kk++) for (let j = 0; j < NY - 1; j++) for (let i = 0; i < NX - 1; i++) {
+    for (let kk = 0; kk < NZ - 1; kk++) { yield; for (let j = 0; j < NY - 1; j++) for (let i = 0; i < NX - 1; i++) {
       let mask = 0;
       for (let c = 0; c < 8; c++) { const v = den[at(i + (c & 1), j + ((c >> 1) & 1), kk + ((c >> 2) & 1))]; cv[c] = v; if (v > 0) mask |= 1 << c; }
       if (mask === 0 || mask === 255) continue;
@@ -271,11 +274,11 @@
       vid[cid(i, j, kk)] = pos.length / 3;
       pos.push(px, py, pz);
       // normale dal gradiente della densità
-      const e = 0.25; let gx = D.density(px + e, py, pz) - D.density(px - e, py, pz), gy = D.density(px, py + e, pz) - D.density(px, py - e, pz), gz = D.density(px, py, pz + e) - D.density(px, py, pz - e);
+      const e = 0.25; const h0 = hI(px, pz); let gx = D.density(px + e, py, pz, hI(px + e, pz)) - D.density(px - e, py, pz, hI(px - e, pz)), gy = D.density(px, py + e, pz, h0) - D.density(px, py - e, pz, h0), gz = D.density(px, py, pz + e, hI(px, pz + e)) - D.density(px, py, pz - e, hI(px, pz - e));
       const gl = Math.hypot(gx, gy, gz) || 1; nor.push(-gx / gl, -gy / gl, -gz / gl);
-      dep.push(Math.max(0, G.heightAt(px, pz) - py));
+      dep.push(Math.max(0, h0 - py));
       const sh = 0.85 + G.hash2(Math.round(px * 2), Math.round(pz * 2 + py * 3), 91) * 0.2; col.push(sh, sh, sh);
-    }
+    } }
     // facce: per ogni spigolo attraversato, un quadrilatero tra i 4 cubi che lo condividono
     const idx = [];
     const keep = (a, b, c) => {
@@ -284,31 +287,44 @@
       return carveRaw(x, y, z, l) > -0.32;
     };
     const quad = (a, b, c, d2, flip) => { if (a < 0 || b < 0 || c < 0 || d2 < 0) return; if (flip) { if (keep(a, c, b)) idx.push(a, c, b); if (keep(a, d2, c)) idx.push(a, d2, c); } else { if (keep(a, b, c)) idx.push(a, b, c); if (keep(a, c, d2)) idx.push(a, c, d2); } };
-    for (let kk = 1; kk < NZ - 1; kk++) for (let j = 1; j < NY - 1; j++) for (let i = 1; i < NX - 1; i++) {
+    for (let kk = 1; kk < NZ - 1; kk++) { yield; for (let j = 1; j < NY - 1; j++) for (let i = 1; i < NX - 1; i++) {
       const v0 = den[at(i, j, kk)] > 0;
       if ((den[at(i + 1, j, kk)] > 0) !== v0) quad(vid[cid(i, j - 1, kk - 1)], vid[cid(i, j, kk - 1)], vid[cid(i, j, kk)], vid[cid(i, j - 1, kk)], !v0);
       if ((den[at(i, j + 1, kk)] > 0) !== v0) quad(vid[cid(i - 1, j, kk - 1)], vid[cid(i - 1, j, kk)], vid[cid(i, j, kk)], vid[cid(i, j, kk - 1)], !v0);
       if ((den[at(i, j, kk + 1)] > 0) !== v0) quad(vid[cid(i - 1, j - 1, kk)], vid[cid(i, j - 1, kk)], vid[cid(i, j, kk)], vid[cid(i - 1, j, kk)], !v0);
-    }
-    if (!idx.length) return;
+    } }
+    if (!idx.length) { drop(); return; }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
     g.setAttribute('aDepth', new THREE.Float32BufferAttribute(dep, 1)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2));
     g.setIndex(idx); g.computeBoundingSphere();
     const m = new THREE.Mesh(g, material()); m.receiveShadow = true; m.castShadow = true;
-    G.scene.add(m); D.meshes.set(k, m);
+    m.matrixAutoUpdate = false; drop(); G.scene.add(m); D.meshes.set(k, m);
   }
   // si ricostruiscono prima le celle vicine, poche per fotogramma (le grotte sono grandi: niente scatti)
+  let job = null; // cella in lavorazione: { k, it }
   D.update = function () {
-    if (D.dirty.size) {
+    if (D.dirty.size || job) {
       const P = G.Player, px = P.pos.x / CELL, pz = P.pos.z / CELL, t0 = performance.now();
-      const ks = [...D.dirty].map((k) => { const [a, b] = k.split(',').map(Number); return [k, Math.hypot(a + 0.5 - px, b + 0.5 - pz)]; }).sort((a, b) => a[1] - b[1]);
-      for (const [k, d] of ks) {
-        if (d * CELL > 220 && D.meshes.size) break; // lontane: aspettano
-        if (d * CELL > 52) { const l = D.cells.get(k); if (l && l.every((i) => D.list[i].hid)) continue; } // caverne chiuse lontane: non si vedono
-        D.dirty.delete(k); buildCell(k);
-        if (performance.now() - t0 > (G.started ? 7 : 400)) break;
+      if (job && D.dirty.has(job.k)) job = null; // è cambiata nel frattempo: si ricomincia
+      const near = (k) => { const [a, b] = k.split(',').map(Number); return Math.hypot(a + 0.5 - px, b + 0.5 - pz) * CELL; };
+      let ks = null, lim = 3.5;
+      for (;;) {
+        if (!job) {
+          if (!ks) ks = [...D.dirty].map((k) => [k, near(k)]).sort((a, b) => a[1] - b[1]);
+          while (ks.length && !job) {
+            const [k, d] = ks.shift();
+            if (d > 220 && D.meshes.size) { ks.length = 0; break; } // lontane: aspettano
+            if (d > 52) { const l = D.cells.get(k); if (l && l.every((i) => D.list[i].hid)) continue; } // caverne chiuse lontane: non si vedono
+            D.dirty.delete(k); job = { k, it: buildCell(k) };
+          }
+          if (!job) break;
+        }
+        lim = !G.started ? 400 : near(job.k) < CELL * 1.3 ? 9 : 3.5; // sotto i piedi serve subito
+        while (!job.it.next().done) if (performance.now() - t0 > lim) break;
+        if (performance.now() - t0 > lim) { if (job.it.next().done) job = null; break; }
+        job = null;
       }
     }
     if (D.uniformDirty || (D._ut = (D._ut || 0) + 1) % 30 === 0) updateUniforms();
@@ -371,16 +387,17 @@
     const key = veinKey(v), old = GEMS.list.get(key);
     if (old) { GEMS.group.remove(old.m); old.m.geometry.dispose(); }
     const rnd = G.mulberry32((Math.abs(v.x * 131 + v.y * 977 + v.z * 59) | 0) + 7), parts = [], spots = [];
-    const N = 46;
+    const N = 46, gm = new Map(), gh = (x, z) => { const i = Math.round(x * 4), j = Math.round(z * 4), k = i * 4194304 + j; let h = gm.get(k); if (h === undefined) gm.set(k, (h = G.World.groundAt(i / 4, j / 4))); return h; };
+    const solid = (x, y, z) => { if (y >= gh(x, z)) return false; const l = near(x, z); return !l || carveDist(x, y, z, l) < 0; };
     for (let i = 0; i < N; i++) {
       // direzioni distribuite sulla sfera: dal centro della vena verso fuori fino all'aria
       const y = 1 - (i + 0.5) / N * 2, rr = Math.sqrt(1 - y * y), ph = i * 2.39996, dx = Math.cos(ph) * rr, dz = Math.sin(ph) * rr;
       let hit = null;
-      for (let t = 0.2; t < v.r + 0.9; t += 0.12) { const x = v.x + dx * t, yy = v.y + y * t, z = v.z + dz * t; if (!D.solidAt(x, yy, z)) { hit = { x, y: yy, z, t }; break; } }
+      for (let t = 0.2; t < v.r + 0.9; t += 0.12) { const x = v.x + dx * t, yy = v.y + y * t, z = v.z + dz * t; if (!solid(x, yy, z)) { hit = { x, y: yy, z, t }; break; } }
       if (!hit || hit.t > v.r + 0.35) continue;
       if (spots.some((q) => Math.hypot(q.x - hit.x, q.y - hit.y, q.z - hit.z) < 0.42)) continue;
       // normale della parete dal gradiente della densità
-      const e = 0.2; _gn.set(D.density(hit.x - e, hit.y, hit.z) - D.density(hit.x + e, hit.y, hit.z), D.density(hit.x, hit.y - e, hit.z) - D.density(hit.x, hit.y + e, hit.z), D.density(hit.x, hit.y, hit.z - e) - D.density(hit.x, hit.y, hit.z + e)).normalize();
+      const e = 0.2; { const q = (x, y, z) => D.density(x, y, z, gh(x, z)); _gn.set(q(hit.x - e, hit.y, hit.z) - q(hit.x + e, hit.y, hit.z), q(hit.x, hit.y - e, hit.z) - q(hit.x, hit.y + e, hit.z), q(hit.x, hit.y, hit.z - e) - q(hit.x, hit.y, hit.z + e)).normalize(); }
       if (!isFinite(_gn.x)) _gn.set(-dx, -y, -dz);
       spots.push(hit);
       gemCluster(v.type, new V3(hit.x - _gn.x * 0.02, hit.y - _gn.y * 0.02, hit.z - _gn.z * 0.02), _gn.clone(), rnd, parts);
@@ -407,7 +424,7 @@
       if (!near(v.x, v.z)) continue;
       const g = GEMS.list.get(veinKey(v));
       if (g && !g.dirty) continue;
-      buildGems(v); if (++n >= 2) break;
+      buildGems(v); if (++n >= 1) break;
     }
   }
   D.gemsInfo = () => [...GEMS.list.values()].filter((g) => g.m.isMesh).map((g) => ({ v: g.v, c: g.m.geometry.boundingSphere ? g.m.geometry.boundingSphere.center : null }));

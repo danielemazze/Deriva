@@ -476,7 +476,7 @@
     // gli animali lontani si aggiornano meno spesso (a scatti invisibili da lontano)
     E._fr = (E._fr || 0) + 1;
     G.petCtx = G.Pets && !(G.Net && G.Net.on) ? G.Pets.ctx() : null;
-    const vis = G.lowQ && G.lowQ() ? 75 : 150;
+    const vis = G.lowQ && G.lowQ() ? 75 : 120;
     for (const a of E.list) {
       if (a.kind === 'animal') {
         const d = Math.hypot(a.pos.x - player.pos.x, a.pos.z - player.pos.z);

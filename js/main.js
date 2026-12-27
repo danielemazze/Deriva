@@ -9,6 +9,8 @@
   G.time = 0.31; G.clock = 0; G.anims = []; G.started = false;
 
   G.settings = Object.assign(G.defaultSettings(), G.store.get('deriva_settings') || {});
+  // 1.26: qualità rifatte (meno pixel disegnati, immagine ricostruita). Chi usa un preset riceve i valori nuovi
+  if (G.settings.gv !== 2) { G.settings.gv = 2; const p = G.PRESETS[G.settings.preset]; if (p) Object.assign(G.settings, p); }
   // prova fotografica automatica (Deriva.exe --fototest): qualità scelta dalla riga di comando
   if (window.deriva && window.deriva.fotoTest) { const ft = window.deriva.fotoTest; G.settings = Object.assign(G.settings, G.PRESETS[ft.preset] || {}, { preset: ft.preset, basePreset: ft.preset, shaders: !!ft.shaders, gpuChecked: true, volume: 0, hints: false, newsSeen: G.NEWS && G.NEWS.v }); }
 
@@ -40,6 +42,12 @@
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
+  // le chiome proiettano l'ombra con metà delle foglie (un po' più grandi): nella mappa le foglie sovrapposte erano il costo più alto
+  { const sm = renderer.shadowMap, base = sm.render; sm.render = function (l, sc, cam) {
+    if (!sm.needsUpdate && !sm.autoUpdate) return base.call(sm, l, sc, cam);
+    const L = G.World && G.World.shadowSwap ? G.World.shadowSwap() : []; for (const m of L) { m.userData.g0 = m.geometry; m.geometry = m.userData.shG; }
+    base.call(sm, l, sc, cam); for (const m of L) m.geometry = m.userData.g0;
+  }; }
   let frameN = 0;
   renderer.outputEncoding = THREE.sRGBEncoding;
   renderer.toneMapping = THREE.NoToneMapping;
@@ -56,23 +64,30 @@
   const hemi = new THREE.HemisphereLight(0x88aacc, 0x445533, 0.5); scene.add(hemi);
   const amb = new THREE.AmbientLight(0xffffff, 0.1); scene.add(amb);
 
-  let rtA, rtB, rtC, post, water, sky;
+  let rtA, rtB, rtC, rtD, rtE, post, water, sky;
   function makeTargets() {
     const w = Math.max(2, Math.floor(innerWidth * G.pixelRatio)), h = Math.max(2, Math.floor(innerHeight * G.pixelRatio));
-    for (const r of [rtA, rtB, rtC]) if (r) r.dispose();
+    if (rtA && G.rtSize && G.rtSize[0] === w && G.rtSize[1] === h && !!rtE === !!G.fsr && (!rtE || rtE.width === canvas.width && rtE.height === canvas.height)) return;
+    if (rtA) rtA.depthTexture.dispose();
+    for (const r of [rtA, rtB, rtC, rtD, rtE]) if (r) r.dispose();
     const opt = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
     rtA = new THREE.WebGLRenderTarget(w, h, opt);
     rtA.depthTexture = new THREE.DepthTexture(w, h); rtA.depthTexture.type = THREE.UnsignedIntType;
     rtB = new THREE.WebGLRenderTarget(w, h, Object.assign({ depthBuffer: false }, opt));
-    rtC = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
+    const o8 = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false };
+    rtC = new THREE.WebGLRenderTarget(w, h, o8);
+    rtD = G.fsr ? new THREE.WebGLRenderTarget(w, h, o8) : null; rtE = G.fsr ? new THREE.WebGLRenderTarget(canvas.width, canvas.height, o8) : null;
     G.rtSize = [w, h]; G._rt = { rtA, rtB, rtC };
   }
   function resize() {
     // sugli schermi ad alta densità (portatili al 125-200%) non si renderizza oltre la risoluzione nativa "logica"
     const S = G.settings, dprCap = S.preset === 'ultra' ? 2 : S.preset === 'alta' ? 1.25 : 1;
-    G.pixelRatio = Math.min(window.devicePixelRatio || 1, dprCap) * S.pixel * (S.dynres !== false ? G.dyn.scale : 1);
-    renderer.setPixelRatio(G.pixelRatio);
-    renderer.setSize(innerWidth, innerHeight, false);
+    // G.pixelRatio = quanti pixel si disegnano; se sono meno di quelli dello schermo (Media e oltre) l'immagine si ricostruisce con FSR
+    const nat = Math.min(window.devicePixelRatio || 1, dprCap);
+    G.pixelRatio = nat * S.pixel * (S.dynres !== false ? G.dyn.scale : 1);
+    G.fsr = !G.lowQ() && G.pixelRatio < nat * 0.985;
+    const out = G.fsr ? nat : G.pixelRatio;
+    if (renderer.getPixelRatio() !== out || canvas.width !== Math.floor(innerWidth * out) || canvas.height !== Math.floor(innerHeight * out)) { renderer.setPixelRatio(out); renderer.setSize(innerWidth, innerHeight, false); }
     camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
     makeTargets();
   }
@@ -82,26 +97,32 @@
   /* grafica adattiva: per tenere gli FPS stabili abbassa (e poi rialza) la grafica un passo alla volta,
      avvisando il giocatore. I valori scelti nelle impostazioni non vengono toccati sul disco. */
   G.dyn = { scale: 1, acc: 0, n: 0, t: 0, lvl: 0, cool: 0, good: 0, lock: {}, base: null, cpuWarned: false };
+  // prima si tolgono pixel (l'immagine si ricostruisce: quasi non si nota, quindi senza avvisi), poi il resto
+  const B0 = () => G.dyn.base || G.settings, hq = () => G.hiQ();
   const LADDER = [
-    { k: 'res', v: 0.85, msg: 'risoluzione all’85%' },
+    { k: 'res', v: 0.92, quiet: true },
+    { k: 'res', v: 0.84, quiet: true },
+    { k: 'mirror', msg: 'riflessi dei laghi più semplici', need: () => hq() && G.settings.mirror !== false },
+    { k: 'res', v: 0.76, quiet: true },
     { k: 'grass', v: 0.6, msg: 'erba meno fitta' },
-    { k: 'res', v: 0.72, msg: 'risoluzione al 72%' },
-    { k: 'shadows', msg: 'ombre disattivate', need: () => (G.dyn.base || G.settings).shadows > 0 },
-    { k: 'fx', msg: 'raggi di sole e occlusione disattivati', need: () => { const b = G.dyn.base || G.settings; return b.godrays || b.ao !== false; } },
-    { k: 'view', msg: 'distanza visiva ridotta', need: () => (G.dyn.base || G.settings).view > 2 },
-    { k: 'res', v: 0.6, msg: 'risoluzione al 60%' },
+    { k: 'sh2', msg: 'ombre meno definite', need: () => B0().shadows > 1024 },
+    { k: 'res', v: 0.68, quiet: true },
+    { k: 'fx', msg: 'raggi di sole e occlusione disattivati', need: () => { const b = B0(); return b.godrays || b.ao !== false; } },
+    { k: 'view', msg: 'distanza visiva ridotta', need: () => B0().view > 2 },
+    { k: 'shadows', msg: 'ombre disattivate', need: () => B0().shadows > 0 },
+    { k: 'res', v: 0.6, quiet: true },
   ];
   function applyLevel(lvl, up) {
     const S = G.settings, D = G.dyn;
     if (!D.base) D.base = { shadows: S.shadows, godrays: S.godrays, ao: S.ao, view: S.view };
     const B = D.base;
-    let scale = 1, gk = 1, sh = B.shadows, god = B.godrays, ao = B.ao, view = B.view;
+    let scale = 1, gk = 1, nm = false, sh = B.shadows, god = B.godrays, ao = B.ao, view = B.view;
     for (let i = 0; i < lvl; i++) {
       const st = LADDER[i];
-      if (st.k === 'res') scale = st.v; else if (st.k === 'grass') gk = st.v; else if (st.k === 'shadows') sh = 0; else if (st.k === 'fx') { god = false; ao = false; } else if (st.k === 'view') view = Math.max(2, B.view - 1);
+      if (st.k === 'res') scale = st.v; else if (st.k === 'grass') gk = st.v; else if (st.k === 'sh2') { if (sh > 1024) sh /= 2; } else if (st.k === 'mirror') nm = true; else if (st.k === 'shadows') sh = 0; else if (st.k === 'fx') { god = false; ao = false; } else if (st.k === 'view') view = Math.max(2, B.view - 1);
     }
     const changed = [];
-    D.grassK = gk;
+    D.grassK = gk; D.noMirror = nm;
     if (scale !== D.scale) { D.scale = scale; resize(); }
     if (sh !== S.shadows) { S.shadows = sh; G.applySettings('shadows', true); }
     if (god !== S.godrays || ao !== S.ao) { S.godrays = god; S.ao = ao; }
@@ -115,10 +136,10 @@
     const S = G.settings, D = G.dyn;
     if (S.dynres === false || !G.started || G.UI.menu) { if (S.dynres === false && (D.lvl || D.scale !== 1)) { applyLevel(0); D.scale = 1; resize(); } D.acc = 0; D.n = 0; D.t = 0; return; }
     D.acc += dt; D.n++; D.t += dt; D.cool = Math.max(0, D.cool - dt);
-    if (D.t < 2) return;
+    if (D.t < 1.5) return;
     const fps = D.n / D.acc; D.acc = 0; D.n = 0; D.t = 0;
     const target = S.fpsTarget || 60;
-    const low = fps < target * 0.86, high = fps > target * 0.96;
+    const low = fps < target * 0.9, high = fps > target * 0.96;
     if (low && D.cool <= 0) {
       D.good = 0;
       // appena rialzata e subito di nuovo lenta: quel livello resta bloccato per un minuto
@@ -127,7 +148,7 @@
       while (next < LADDER.length && LADDER[next].need && !LADDER[next].need()) next++;
       if (next < LADDER.length) {
         applyLevel(next + 1); D.cool = 3; D.prevFps = fps;
-        G.UI.toast(`Grafica adattiva: ${LADDER[next].msg} per tenere ${target} FPS (ora ${Math.round(fps)})`);
+        if (!LADDER[next].quiet) G.UI.toast(`Grafica adattiva: ${LADDER[next].msg} per tenere ${target} FPS (ora ${Math.round(fps)})`);
       } else if (!D.cpuWarned) { D.cpuWarned = true; G.UI.toast(`Grafica già al minimo adattivo: ${Math.round(fps)} FPS. Prova la qualità Minima o chiudi altri programmi.`, 'warn'); }
     } else if (high && D.lvl > 0) {
       // risale solo dopo 3 misure buone di fila, e non torna a un livello appena abbandonato
@@ -137,7 +158,7 @@
       if (D.good >= 3 && D.cool <= 0 && performance.now() > (D.lock[prev] || 0)) {
         const step = LADDER[D.lvl - 1];
         applyLevel(prev); D.cool = 4; D.good = 0; D.justRaised = { lvl: prev, from: prev + 1 };
-        G.UI.toast(`Grafica adattiva: c’è margine, rialzo la grafica (${step.msg.replace('disattivate', 'riattivate').replace('disattivati', 'riattivati').replace('ridotta', 'ripristinata')})`, 'good');
+        if (!step.quiet) G.UI.toast(`Grafica adattiva: c’è margine, rialzo la grafica (${step.msg.replace('disattivate', 'riattivate').replace('disattivati', 'riattivati').replace('ridotta', 'ripristinata')})`, 'good');
       }
     } else if (!high) D.good = 0;
     if (!low && D.justRaised && D.cool <= 0 && D.good >= 2) D.justRaised = null;
@@ -170,11 +191,11 @@
     if (k === 'shadows') {
       const on = S.shadows > 0;
       if (sun.castShadow !== on || (on && sun.shadow.mapSize.x !== S.shadows)) {
-        sun.castShadow = on; renderer.shadowMap.enabled = on;
+        const tog = sun.castShadow !== on; sun.castShadow = on; renderer.shadowMap.enabled = on;
         if (on) { sun.shadow.mapSize.set(S.shadows, S.shadows); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
-        scene.traverse((o) => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => (m.needsUpdate = true)); });
+        if (tog) scene.traverse((o) => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => (m.needsUpdate = true)); });
       }
-      const half = S.shadows >= 4096 ? 80 : S.shadows >= 2048 ? 65 : 50;
+      const half = S.shadows >= 4096 ? 80 : S.shadows >= 3072 ? 72 : S.shadows >= 2048 ? 65 : 50;
       const c = sun.shadow.camera; c.left = -half; c.right = half; c.top = half; c.bottom = -half; c.near = 1; c.far = 400; c.updateProjectionMatrix(); sun.shadow.radius = 399 * 0.034 / (half * 2);
     }
     if (k === 'view' && G.World.settings) { G.World.settings.view = S.view; if (G.World.quality) { G.World.quality(); G.World._lodX = null; G.World._spX = null; } }
@@ -537,7 +558,7 @@
       if (G.Audio) G.Audio.update(dt, t, P);
       for (let i = G.anims.length - 1; i >= 0; i--) { const a = G.anims[i]; a.t += dt; const k = Math.min(1, a.t / a.dur); a.fn(k, k >= 1); if (k >= 1) G.anims.splice(i, 1); }
       if (performance.now() - (G.lastSave || 0) > 45000) G.save();
-      G.World.update(P.pos.x, P.pos.z, 7); G.Rocce.update(P);
+      G.World.update(P.pos.x, P.pos.z, 4); G.Rocce.update(P);
       if (G.Net) G.Net.update(dt, t);
       if (G.Voice) G.Voice.update(dt);
     } else {
@@ -581,9 +602,9 @@
     gateLights();
     if (G.MAT && G.MAT.uDual) G.MAT.uDual.value = G.lowQ() ? 0 : 1;
     if (fixedDt === undefined) dynRes(dt);
-    // ombre: ogni frame in Alta/Ultra, a frame alterni nelle altre qualità
+    // ombre: la mappa si ridisegna a fotogrammi alterni (la matrice resta quella della mappa, quindi non tremano)
     frameN++;
-    if ((G.settings.shadows || 0) >= 2048 || frameN % 2 === 0) renderer.shadowMap.needsUpdate = true;
+    if (frameN % 2 === 0) renderer.shadowMap.needsUpdate = true;
     // 1) scena opaca → rtA (colore + profondità)
     renderer.setRenderTarget(rtA); renderer.setClearColor(0x000000, 1); renderer.clear();
     renderer.render(scene, camera); mark('scene');
@@ -648,7 +669,11 @@
     renderer.render(post.scene, post.cam); mark('post');
     if (useFxaa) {
       post.fxaa.uniforms.t.value = rtC.texture; post.fxaa.uniforms.uRes.value.set(G.rtSize[0], G.rtSize[1]);
-      post.quad.material = post.fxaa; renderer.setRenderTarget(null); renderer.render(post.scene, post.cam); mark('fxaa');
+      post.quad.material = post.fxaa; renderer.setRenderTarget(G.fsr ? rtD : null); renderer.render(post.scene, post.cam); mark('fxaa');
+      if (G.fsr) {
+        post.easu.uniforms.t.value = rtD.texture; post.easu.uniforms.uK.value.set(rtD.width / rtE.width, rtD.height / rtE.height); post.quad.material = post.easu; renderer.setRenderTarget(rtE); renderer.render(post.scene, post.cam);
+        post.rcas.uniforms.t.value = rtE.texture; post.quad.material = post.rcas; renderer.setRenderTarget(null); renderer.render(post.scene, post.cam); mark('fsr');
+      }
     }
     if (TPV) { camera.position.copy(eyeP); camera.rotation.copy(eyeR); camera.updateMatrixWorld(); }
     // F2: istantanea dell'immagine appena disegnata (il buffer è ancora valido in questo momento)

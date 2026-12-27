@@ -51,6 +51,7 @@
     MAT.drift = G.patch(std({ map: ph('bark', TEX.barkT.map), normalMap: ph('barkN', TEX.barkT.normal), vertexColors: true, roughness: 0.9, color: 0xd8d2c8 }), { key: 'drift' });
     const card = (map, wind, key, extra) => { const m = G.patch(std(Object.assign({ map, alphaTest: 0.45, side: THREE.DoubleSide, vertexColors: true, roughness: 0.85 }, extra || {})), { wind, backShade: true, key }); m.userData.depth = leafDepth(map); return m; };
     MAT.fern = card(TEX.fernT, { amp: 0.06, freq: 1.3, mode: 'tip', flutter: 0.01 }, 'fern');
+    MAT.fernC = card(TEX.fernT, { amp: 0.06, freq: 1.3, mode: 'tip', flutter: 0.01 }, 'fern'); // stessa felce, per i gruppi con un colore per pianta (three.js non mescola i due casi: diventavano nere)
     MAT.trop = card(TEX.tropLeafT, { amp: 0.05, freq: 1.0, mode: 'tip', flutter: 0.008 }, 'trop', { roughness: 0.6 });
     MAT.reed = G.patch(std({ map: TEX.reedT, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1 }), { wind: { amp: 0.12, freq: 1.2, mode: 'tip' }, key: 'reed' });
     MAT.pebble = G.patch(std({ map: TEX.rockT.map, vertexColors: true, roughness: 0.7 }), { key: 'pebble' });
@@ -117,7 +118,8 @@
     return Math.hypot(dx, dz);
   }
   // livello di dettaglio della cella: 0 pieno, 1 semplificato, 2 minimo (solo i "split")
-  const wantLod = (k, cellKey) => k.split ? (cellDist(cellKey) > W.LOD_DIST ? 2 : 1) : (k.hasLod && cellDist(cellKey) > W.LOD_DIST ? 1 : 0);
+  // le rocce passano prima al modello minimo: hanno le normali in texture, da lontano la forma basta
+  const wantLod = (k, cellKey) => k.split ? (cellDist(cellKey) > W.LOD_DIST * (k.opts.fade ? 0.42 : 1) ? 2 : 1) : (k.hasLod && cellDist(cellKey) > W.LOD_DIST ? 1 : 0);
   // distanze secondo la qualità grafica
   W.quality = function () {
     const S = G.settings || {}, p = S.preset === 'custom' ? S.basePreset : S.preset, low = G.lowQ && G.lowQ();
@@ -138,11 +140,12 @@
     const center = new THREE.Vector3((ix + 0.5) * span, 0, (iz + 0.5) * span);
     c = { meshes: [], cap: 16, lod };
     for (const p of k.parts) {
-      const src = lod === 2 ? (p.lod2 || p.lod || p.geo) : lod ? (p.lod || p.geo) : p.geo;
+      const lod1 = p.lodLow && G.lowQ() ? p.lodLow : p.lod;
+      const src = lod === 2 ? (p.lod2 || lod1 || p.geo) : lod ? (lod1 || p.geo) : p.geo;
       // geometria "involucro" che condivide gli attributi ma ha la propria sfera
       // (non si fa dispose: gli attributi sono condivisi; il guscio si riusa al cambio di dettaglio)
-      const wk = cellKey + '|' + (+lod || 0) + '|' + k.parts.indexOf(p);
-      let g = k.wraps.get(wk);
+      const wk = cellKey + '|' + (+lod || 0) + (src === p.lodLow ? 'b' : '') + '|' + k.parts.indexOf(p);
+      const wrap = (src, wk) => { let g = k.wraps.get(wk);
       if (!g) {
         g = new THREE.BufferGeometry();
         for (const name in src.attributes) g.setAttribute(name, src.attributes[name]);
@@ -151,10 +154,12 @@
         g.boundingBox = new THREE.Box3().setFromCenterAndSize(center, new THREE.Vector3(span + 30, 120, span + 30));
         k.wraps.set(wk, g);
       }
+      return g; }, g = wrap(src, wk);
       const im = new THREE.InstancedMesh(g, (lod === 1 && p.mat1) || (lod === 2 && p.mat2) || p.mat, 16);
-      im.count = 0; im.frustumCulled = true;
+      im.count = 0; im.frustumCulled = true; im.matrixAutoUpdate = false; // ferma: la posizione è nelle istanze
       im.castShadow = !!p.shadow && (k.split ? lod < 2 : !lod); im.receiveShadow = true;
       if (p.mat.userData.depth) im.customDepthMaterial = p.mat.userData.depth;
+      if (p.sh && im.castShadow) im.userData.shG = wrap(p.sh, wk + 'o');
       if (k.opts.colors && !p.plain) im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(16 * 3), 3);
       W.scene.add(im);
       c.meshes.push(im);
@@ -163,6 +168,7 @@
     return c;
   }
   W.VAR = { oak: 6, birch: 4, pine: 5, palm: 6, rock: 8, drift: 3, stump: 2 };
+  { const L = []; W.shadowSwap = () => { L.length = 0; for (const n in W.kinds) for (const c of W.kinds[n].cells.values()) for (const m of c.meshes) if (m.userData.shG) L.push(m); return L; }; }
   W.markDirty = (kind, cx, cz) => W.dirty.add(kind + '|' + W.cellOf(cx, cz));
   W.init = function (scene, settings) {
     W.scene = scene; W.settings = settings;
@@ -170,8 +176,9 @@
     W.treeInfo = {};
     const tree = (key, model) => {
       const leafMat = MAT.leaves[model.leafTex];
-      const parts = [{ geo: model.trunk, lod: model.trunkLod, mat: MAT.barkFor(model.leafTex), shadow: true, plain: model.leafTex !== 'secco' }]; if (model.leaves) parts.push({ geo: model.leaves, lod: model.leavesLod, mat: leafMat, shadow: true });
-      addKind(key, parts, { split: G.lowQ(), colors: true });
+      // ogni albero sceglie il dettaglio da solo: tronco pieno solo da vicino, chioma piena fino a LOD_DIST (nelle qualità basse prima)
+      const parts = [{ geo: model.trunk, lod: model.trunkLod, mat: MAT.barkFor(model.leafTex), shadow: true, plain: model.leafTex !== 'secco' }]; if (model.leaves) parts.push({ geo: model.leaves, lod: model.leaves, lodLow: model.leavesLod, lod2: model.leavesLod || model.leaves, sh: model.leavesLod && model.leafTex !== 'pine' && M.decimateCards(model.leaves, 6, 2, 1.12), mat: leafMat, shadow: true });
+      addKind(key, parts, { split: true, colors: true });
       W.treeInfo[key] = model;
     };
     for (let v = 0; v < W.VAR.oak; v++) tree('oak' + v, M.oak(100 + v));
@@ -201,26 +208,26 @@
     G.Rocce.init(addKind);
     for (let v = 0; v < 3; v++) addKind('fern' + v, [{ geo: M.fern(1000 + v), mat: MAT.fern, shadow: true }], { near: 2 });
     for (let v = 0; v < 3; v++) addKind('trop' + v, [{ geo: M.tropical(1100 + v), mat: MAT.trop, shadow: true }], { near: 3 });
-    for (let v = 0; v < 4; v++) addKind('mush' + v, [{ geo: M.mushrooms(1200 + v), mat: MAT.mush }], { near: 2 });
+    for (let v = 0; v < 4; v++) addKind('mush' + v, [{ geo: M.mushrooms(1200 + v), mat: MAT.mush }], { near: 1, nearOnly: 38 });
     W.logInfo = [];
     for (let v = 0; v < 3; v++) { const l = M.log(1300 + v); W.logInfo.push(l); addKind('log' + v, [{ geo: l.geo, mat: MAT.oldWood, shadow: true }], { near: 3 }); }
     for (let v = 0; v < 2 && !SC; v++) addKind('stump' + v, [{ geo: M.stump(1400 + v), mat: MAT.oldWood, shadow: true }], { near: 3 });
     for (let v = 0; v < 3 && !SC; v++) addKind('drift' + v, [{ geo: M.driftwood(1500 + v), mat: MAT.drift, shadow: true }], { near: 3 });
-    for (let v = 0; v < 3; v++) addKind('cactus' + v, [{ geo: M.cactus(1700 + v), mat: MAT.cactus, shadow: true }], { near: 4 });
+    for (let v = 0; v < 3; v++) addKind('cactus' + v, [{ geo: M.cactus(1700 + v), lod: M.cactus(1700 + v, true), mat: MAT.cactus, shadow: true }], { near: 4, split: true });
     addKind('reeds', [{ geo: M.cards(1.3, 1.9, 3, true), mat: MAT.reed }], { near: 2 });
     G.Alberi.initSmall(addKind);
     if (G.Prato) G.Prato.init();
     const UWN = G.lowQ() ? 1 : 2; // fondale: sulle schede integrate solo attorno al giocatore
-    addKind('seagrass', [{ geo: M.cards(1.0, 0.9, 3, true), mat: MAT.seagrass }], { near: UWN });
-    for (let v = 0; v < 3; v++) addKind('cbranch' + v, [{ geo: M.coralBranch(800 + v), mat: MAT.coral }], { colors: true, near: UWN });
-    for (let v = 0; v < 2; v++) addKind('cbrain' + v, [{ geo: M.coralBrain(850 + v), mat: MAT.coral }], { colors: true, near: UWN });
-    for (let v = 0; v < 2; v++) addKind('ctube' + v, [{ geo: M.coralTube(870 + v), mat: MAT.coral }], { colors: true, near: UWN });
-    for (let v = 0; v < 2; v++) addKind('cfan' + v, [{ geo: M.coralFan(890 + v), mat: MAT.fan }], { colors: true, near: UWN });
-    addKind('anemone', [{ geo: M.anemone(900), mat: MAT.coral }], { colors: true, near: UWN });
-    addKind('kelp0', [{ geo: M.kelp(6), mat: MAT.kelp }], { near: UWN });
-    addKind('kelp1', [{ geo: M.kelp(10), mat: MAT.kelp }], { near: UWN });
-    addKind('starfish', [{ geo: M.starfish(), mat: MAT.solid }], { colors: true, near: UWN });
-    addKind('seashell', [{ geo: M.seashell(), mat: MAT.shell, shadow: true }], { colors: true, near: 2 });
+    addKind('seagrass', [{ geo: M.cards(1.0, 0.9, 3, true), mat: MAT.seagrass }], { near: UWN, nearOnly: 62 });
+    for (let v = 0; v < 3; v++) addKind('cbranch' + v, [{ geo: M.coralBranch(800 + v), mat: MAT.coral }], { colors: true, near: UWN, nearOnly: 62 });
+    for (let v = 0; v < 2; v++) addKind('cbrain' + v, [{ geo: M.coralBrain(850 + v), mat: MAT.coral }], { colors: true, near: UWN, nearOnly: 62 });
+    for (let v = 0; v < 2; v++) addKind('ctube' + v, [{ geo: M.coralTube(870 + v), mat: MAT.coral }], { colors: true, near: UWN, nearOnly: 62 });
+    for (let v = 0; v < 2; v++) addKind('cfan' + v, [{ geo: M.coralFan(890 + v), mat: MAT.fan }], { colors: true, near: UWN, nearOnly: 62 });
+    addKind('anemone', [{ geo: M.anemone(900), mat: MAT.coral }], { colors: true, near: UWN, nearOnly: 62 });
+    addKind('kelp0', [{ geo: M.kelp(6), mat: MAT.kelp }], { near: UWN, nearOnly: 90 });
+    addKind('kelp1', [{ geo: M.kelp(10), mat: MAT.kelp }], { near: UWN, nearOnly: 90 });
+    addKind('starfish', [{ geo: M.starfish(), mat: MAT.solid }], { colors: true, near: UWN, nearOnly: 62 });
+    addKind('seashell', [{ geo: M.seashell(), mat: MAT.shell, shadow: true }], { colors: true, near: 1, nearOnly: 34 });
     W.terrainGroup = new THREE.Group(); scene.add(W.terrainGroup);
   };
 
@@ -239,13 +246,29 @@
     if (g < G.SEA - 0.2 && G.coldAt(x, z) > 0.55 && G.iceAt(x, z)) return G.SEA + G.ICE_Y;
     return g;
   };
-  function buildTerrain(cx, cz) {
+  // indici dei triangoli, uguali per tutti i blocchi: 0 = pieno, 1 = un quarto dei triangoli (da lontano).
+  // Nella versione semplice il bordo resta fitto, così tra un blocco e l'altro non si aprono fessure.
+  const TIX = {};
+  function terrainIndex(N, lod) {
+    const key = N + ':' + lod; if (TIX[key]) return TIX[key];
+    const V = N + 1, ix = [];
+    if (!lod) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * V + i, b = a + 1, c = a + V, d = c + 1; ix.push(a, c, b, b, c, d); }
+    else for (let j = 0; j < N; j += 2) for (let i = 0; i < N; i += 2) {
+      const a = j * V + i, b = a + 2, c = a + 2 * V, d = c + 2;
+      if (i && j && i < N - 2 && j < N - 2) { ix.push(a, c, b, b, c, d); continue; }
+      const m = a + V + 1, r = [a]; if (!i) r.push(a + V); r.push(c); if (j >= N - 2) r.push(c + 1); r.push(d); if (i >= N - 2) r.push(b + V); r.push(b); if (!j) r.push(a + 1);
+      for (let q = 0; q < r.length; q++) ix.push(m, r[q], r[(q + 1) % r.length]);
+    }
+    return (TIX[key] = new THREE.BufferAttribute(new Uint16Array(ix), 1));
+  }
+  const chDist = (ch, px, pz) => Math.hypot(Math.max(ch.cx * G.CHUNK - px, 0, px - (ch.cx + 1) * G.CHUNK), Math.max(ch.cz * G.CHUNK - pz, 0, pz - (ch.cz + 1) * G.CHUNK));
+  function* buildTerrain(cx, cz) {
     const N = W.res(), step = G.CHUNK / N, x0 = cx * G.CHUNK, z0 = cz * G.CHUNK;
     const S = N + 3, H = new Float32Array(S * S);
-    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) H[j * S + i] = G.heightAt(x0 + (i - 1) * step, z0 + (j - 1) * step);
+    for (let j = 0; j < S; j++) { for (let i = 0; i < S; i++) H[j * S + i] = G.heightAt(x0 + (i - 1) * step, z0 + (j - 1) * step); if (j % 2) yield; }
     const V = N + 1;
     const pos = new Float32Array(V * V * 3), nor = new Float32Array(V * V * 3), uv = new Float32Array(V * V * 2), bio = new Float32Array(V * V * 4), bio2 = new Float32Array(V * V * 4), bw = [0, 0, 0, 0], bw2 = [0, 0];
-    for (let j = 0; j < V; j++) for (let i = 0; i < V; i++) {
+    for (let j = 0; j < V; j++) { if (j % 2) yield; for (let i = 0; i < V; i++) {
       const k = j * V + i, x = x0 + i * step, z = z0 + j * step, hh = H[(j + 1) * S + i + 1];
       pos[k * 3] = x; pos[k * 3 + 1] = hh; pos[k * 3 + 2] = z;
       const hl = H[(j + 1) * S + i], hr = H[(j + 1) * S + i + 2], hd = H[j * S + i + 1], hu = H[(j + 2) * S + i + 1];
@@ -258,18 +281,16 @@
       { const rv = G.riverAt(x, z); if (rv) bio2[k * 4 + 3] = rv.L < 0.3 && rv.e > 0 ? 0 : G.clamp(1 - rv.e / 3.4, 0, 1); }
       // chiome degli alberi (per il sottobosco di muschio e i boschi lontani)
       { const bf = [0.15, 1, 1, 0.75, 0, hh < 30 ? 0.65 : 0, hh < 26 ? 0.35 : 0, 0][G.biomeAt(x, z)] || 0; bio2[k * 4 + 2] = hh > 2.6 ? G.Alberi.canopy(x, z, G.biomeAt(x, z), G.smooth(0.25, 0.75, G.nD(x * 0.012 + 50, z * 0.012) * 0.5 + 0.5) * bf) : 0; }
-    }
-    const idx = new Uint32Array(N * N * 6); let o = 0;
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * V + i, b = a + 1, c = a + V, d = c + 1; idx[o++] = a; idx[o++] = c; idx[o++] = b; idx[o++] = b; idx[o++] = c; idx[o++] = d; }
+    } }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     g.setAttribute('aBio', new THREE.BufferAttribute(bio, 4));
     g.setAttribute('aBio2', new THREE.BufferAttribute(bio2, 4));
-    g.setIndex(new THREE.BufferAttribute(idx, 1));
+    g.setIndex(terrainIndex(N, 0));
     g.computeBoundingSphere();
-    const m = new THREE.Mesh(g, G.MAT.terrain);
+    const m = new THREE.Mesh(g, G.MAT.terrain); m.matrixAutoUpdate = false;
     m.receiveShadow = true; m.castShadow = W.settings.shadows >= 2048;
     let minH = Infinity, maxH = -Infinity; for (const v of H) { if (v < minH) minH = v; if (v > maxH) maxH = v; }
     return { mesh: m, minH, maxH, H, N, bio, bio2 };
@@ -285,7 +306,7 @@
   }
   const CORAL_COLS = [[1.0, 0.25, 0.42], [1.0, 0.45, 0.12], [0.55, 0.22, 0.95], [1.0, 0.8, 0.15], [0.15, 0.85, 0.75], [0.95, 0.15, 0.2], [0.3, 0.6, 1.0], [0.9, 0.85, 0.75], [1.0, 0.5, 0.75]];
 
-  function populate(ch) {
+  function* populate(ch) {
     const cx = ch.cx, cz = ch.cz, x0 = cx * G.CHUNK, z0 = cz * G.CHUNK, C = G.CHUNK;
     const removed = G.state.removed;
     const add = (kind, id, entry, res) => {
@@ -304,11 +325,11 @@
     if (ch.maxH > -1.5) {
       // alberi
       const TS = G.lowQ() ? 4.9 : 3.7; // vegetazione fitta: boschi e foreste molto più densi
-      for (let gz = 0; gz < C / TS; gz++) for (let gx = 0; gx < C / TS; gx++) {
+      for (let gz = 0; gz < C / TS; gz++) { yield; for (let gx = 0; gx < C / TS; gx++) {
         const t = G.Alberi.at(cx, cz, gx, gz, TS); if (!t || clr(t.x, t.z) || riv(t.x, t.z, t.kind[0] === 'g' ? 1.8 : 1.1)) continue;
         const info = W.treeInfo[t.kind], sub = t.kind.replace(/\d/, '');
         add(t.kind, `${cx},${cz},t,${gx},${gz}`, { m: matrix(t.x, t.h - 0.05, t.z, t.ry, t.s), c: t.c, x: t.x, y: t.h, z: t.z, s: t.s, ry: t.ry }, { type: 'tree', sub, x: t.x, y: t.h, z: t.z, r: info.radius * t.s, hp: sub === 'gigante' ? 9 : sub === 'secco' ? 3 : sub === 'pine' ? 6 : 5, height: info.height * t.s, solid: true });
-      }
+      } }
       // cespugli e rocce terrestri
       const BS = G.lowQ() ? 4.6 : 3.9;
       for (let gz = 0; gz < C / BS; gz++) for (let gx = 0; gx < C / BS; gx++) {
@@ -478,19 +499,22 @@
 
   /* ---------------- GESTIONE CHUNK ---------------- */
   W.key = (cx, cz) => cx + ',' + cz;
-  W.generate = function (cx, cz) {
-    const t = buildTerrain(cx, cz);
+  // generazione a tappe: W.update ne fa un pezzo per fotogramma (niente scatti quando ci si sposta)
+  function* genSteps(cx, cz) {
+    const t = yield* buildTerrain(cx, cz);
     const ch = { cx, cz, key: W.key(cx, cz), mesh: t.mesh, minH: t.minH, maxH: t.maxH, H: t.H, N: t.N, bio: t.bio, bio2: t.bio2, data: {}, resources: [], entities: [] };
+    yield* populate(ch); yield;
     W.terrainGroup.add(t.mesh);
-    populate(ch);
     if (G.Features) G.Features.chunk(ch);
     for (const k in ch.data) W.markDirty(k, cx, cz);
-    W.chunks.set(ch.key, ch);
+    W.chunks.set(ch.key, ch); W._teN = -1;
     if (G.Entities) G.Entities.spawnForChunk(ch);
     return ch;
-  };
+  }
+  W.generate = function (cx, cz) { const it = genSteps(cx, cz); let q; do q = it.next(); while (!q.done); return q.value; };
+  let genJob = null; // blocco in preparazione
   W.unload = function (ch) {
-    W.terrainGroup.remove(ch.mesh); ch.mesh.geometry.dispose();
+    W.terrainGroup.remove(ch.mesh); ch.mesh.geometry.setIndex(null); ch.mesh.geometry.dispose(); // l'indice è condiviso: non va buttato
     if (G.Features) G.Features.unchunk(ch);
     for (const k in ch.data) W.markDirty(k, ch.cx, ch.cz);
     if (G.Entities) G.Entities.despawnChunk(ch);
@@ -524,7 +548,7 @@
     if (k.opts.fade) { // rocce: attorno alla distanza di cambio si disegnano entrambi i modelli e lo shader li sfuma
       if (farLevel === 2) { for (const key of k.opts.far) for (const ch of cellChunks(W.kinds[key], cellKey)) for (const e of ch.data[key]) if (e.s > 0.75) far.push(e); }
       else for (const ch of chunks) for (const e of ch.data[k.key]) { // più è piccola, più da vicino passa al modello semplice; i sassolini lontani non si disegnano
-        const d = Math.hypot(e.m[12] - px, e.m[14] - pz), q = nd * Math.min(1.25, 0.22 + e.s * 0.55); if (d < q + 6) near.push(e); if (d > q - 6 && (e.s > 0.45 || d < 60)) far.push(e); }
+        const d = Math.hypot(e.m[12] - px, e.m[14] - pz), q = nd * 0.8 * Math.min(1.25, 0.22 + e.s * 0.55); if (d < q + 6) near.push(e); if (d > q - 6 && (e.s > 0.45 || d < 60)) far.push(e); }
       fillCell(k, cellKey + 'n', near, 0); fillCell(k, cellKey, far, farLevel); return;
     }
     for (const ch of chunks) for (const e of ch.data[k.key]) {
@@ -559,6 +583,7 @@
   };
   // svuota tutte le istanze (cambio mondo)
   W.clearAll = function () {
+    genJob = null;
     for (const k of Object.values(W.kinds)) for (const ck of [...k.cells.keys()]) dropCell(k, ck);
   };
   W.update = function (px, pz, budgetMs) {
@@ -577,11 +602,14 @@
     if (sx !== W._spX || sz !== W._spZ) {
       W._spX = sx; W._spZ = sz;
       for (const k of Object.values(W.kinds)) if (k.split) for (const ck of k.cells.keys()) { const base = ck.replace('n', ''); if (ck.endsWith('n') || cellDist(base) < (k.opts.nearOnly || W.NEAR_D) + 12) W.dirty.add(k.key + '|' + base); }
+      for (const ch of W.chunks.values()) { const d = Math.hypot(Math.max(ch.cx * G.CHUNK - px, 0, px - (ch.cx + 1) * G.CHUNK), Math.max(ch.cz * G.CHUNK - pz, 0, pz - (ch.cz + 1) * G.CHUNK)); if (d < 100) for (const key in ch.data) { const k = W.kinds[key]; if (k && k.opts.nearOnly && d < k.opts.nearOnly + 8) W.markDirty(key, ch.cx, ch.cz); } }
     }
     if (pcx !== W.pcx || pcz !== W.pcz) {
       W.pcx = pcx; W.pcz = pcz;
       for (const ch of W.chunks.values()) for (const key in ch.data) if (W.kinds[key] && W.kinds[key].near && Math.max(Math.abs(ch.cx - pcx), Math.abs(ch.cz - pcz)) <= W.kinds[key].near + 2) W.markDirty(key, ch.cx, ch.cz);
     }
+    // terreno lontano con meno triangoli
+    if (lx !== W._teX || lz !== W._teZ || W._teN !== W.chunks.size) { W._teX = lx; W._teZ = lz; W._teN = W.chunks.size; for (const ch of W.chunks.values()) { const w = terrainIndex(ch.N, chDist(ch, px, pz) > W.LOD_DIST * 0.62 ? 1 : 0); if (ch.mesh.geometry.index !== w) ch.mesh.geometry.setIndex(w); } }
     // scarica i lontani
     for (const ch of [...W.chunks.values()]) if (Math.max(Math.abs(ch.cx - pcx), Math.abs(ch.cz - pcz)) > R + 1) W.unload(ch);
     // genera i mancanti più vicini
@@ -593,7 +621,16 @@
     need.sort((a, b) => a[0] - b[0]);
     const t0 = performance.now();
     let made = 0;
-    for (const n of need) { W.generate(n[1], n[2]); made++; if (performance.now() - t0 > budgetMs) break; }
+    if (genJob && (genJob.seed !== G.seed || W.chunks.has(genJob.k) || Math.max(Math.abs(genJob.x - pcx), Math.abs(genJob.z - pcz)) > R || genJob.N !== W.res())) genJob = null;
+    if (genJob && need.length && need[0][0] < 3 && need[0][1] + ',' + need[0][2] !== genJob.k) genJob = null; // serve prima quello sotto i piedi
+    const B = need.length && need[0][0] < 3 ? Math.max(budgetMs, 12) : budgetMs;
+    for (const n of need) {
+      const j = genJob || { k: W.key(n[1], n[2]), x: n[1], z: n[2], seed: G.seed, N: W.res(), it: genSteps(n[1], n[2]) }; genJob = null;
+      if (W.chunks.has(W.key(n[1], n[2])) ) continue;
+      let q; do q = j.it.next(); while (!q.done && performance.now() - t0 < B);
+      if (!q.done) { genJob = j; break; }
+      made++; if (performance.now() - t0 > B) break;
+    }
     if (W.dirty.size) W.rebuild();
     return need.length - made;
   };

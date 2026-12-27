@@ -35,6 +35,18 @@ montagne con la neve. Il nome del bioma è accanto all'orologio.
 Nota: i biomi cambiano la forma del mondo, quindi un mondo creato con la
 versione precedente avrà isole diverse da come le ricordavi.
 
+NOVITÀ DELLA 1.26 «Ultra leggera»
+- La grafica Ultra pesa molto meno: metà dei triangoli per immagine,
+  ombre più leggere, meno pixel disegnati e poi ricostruiti alla
+  risoluzione dello schermo (FSR). L'aspetto resta quasi uguale.
+- Bordi più puliti: spariti i puntini sull'erba lontana.
+- Molti meno scatti mentre si esplora, si scava e si entra nelle grotte.
+- Grafica adattiva: se il PC fatica abbassa prima la risoluzione, a
+  piccoli passi, e solo dopo ombre, raggi e distanza.
+- Corrette le felci che a volte diventavano nere.
+- Chi usa una qualità pronta riceve da solo i valori nuovi. Per tornare
+  a prima: Impostazioni > «Risoluzione di disegno» al 100% o più.
+
 NOVITÀ DELLA 1.25 «Montagne e laghi»
 - Montagne vere al posto delle colline lisce: creste, canaloni, pareti a
   strati, muschio dove è umido, neve in cima ma non sul ripido.
