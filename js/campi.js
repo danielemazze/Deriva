@@ -58,6 +58,7 @@
     let t = null; G.World.nearby(x, z, 0.45, (r) => { if (r.type === 'tree' || r.type === 'rock' || r.type === 'bush' || r.type === 'wood') t = r.type; });
     return t ? (t === 'rock' ? 'C’è un sasso in mezzo: toglilo prima' : t === 'bush' ? 'Togli prima il cespuglio' : 'Qui c’è un albero: le radici non lasciano zappare') : null;
   }
+  C.why = why;
   C.till = function (P) {
     const o = P.cam.position, d = P.lookDir(new V3()), t = G.Build.terrainHit(o, d, 4.4); if (t < 0) return false;
     const x = Math.floor(o.x + d.x * t) + 0.5, z = Math.floor(o.z + d.z * t) + 0.5, y = G.World.groundAt(x, z);
