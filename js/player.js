@@ -587,7 +587,7 @@
       const p = tg.piece;
       if (p.t === 'campo') { G.Campi.hit(P, p); return; }
       if (p.gen && G.Lockpick && G.Lockpick.locked(p)) { G.UI.toast('Questo forziere è chiuso a chiave'); return; } p.hp = (p.hp === undefined ? (G.Build.isStone && G.Build.isStone(p.t) ? 6 : 3) : p.hp) - (tool === 'ascia' ? 1.5 : tool === 'piccone' ? 1.5 * pow : 1);
-      G.FX.burst(P.cam.position.x + _dir.x * tg.t, P.cam.position.y + _dir.y * tg.t, P.cam.position.z + _dir.z * tg.t, [0.75, 0.55, 0.3], 6, 2);
+      { const st = G.Build.isStone && G.Build.isStone(p.t); schegge(st ? 'pietra' : 'legno', tg.t, { col: [0.19, 0.17, 0.15], ferro: st && tool === 'piccone' && pow > 1.2, n: 0.8 }); }
       { const mx = G.Build.isStone && G.Build.isStone(p.t) ? 6 : 3; if (p.hp > 0) Crack.hit(p, P.cam.position.clone().addScaledVector(_dir, tg.t), 1 - p.hp / mx, 0.9); else Crack.clear(); P._shakeP = p; P._shakeT = 0.2; }
       if (G.Audio) G.Audio.hit('wood');
       if (p.hp <= 0) {
@@ -600,6 +600,13 @@
       }
     }
   };
+  // schegge nel punto colpito: sull'albero l'ascia entra di fianco, quindi i trucioli saltano dal lato del colpo
+  const _hp = new V3(), _ho = new V3();
+  function schegge(tipo, t, o) {
+    P.lookDir(_ho); _hp.copy(P.cam.position).addScaledVector(_ho, Math.max(0.4, t - 0.04)); _ho.multiplyScalar(-1); _ho.y = Math.max(_ho.y, 0) + 0.15;
+    if (o && o.res) { const r = o.res, a = Math.atan2(P.pos.x - r.x, P.pos.z - r.z) + (o.lato ? 0.75 : 0), R = r.r * 0.95; _hp.x = r.x + Math.sin(a) * R; _hp.z = r.z + Math.cos(a) * R; _hp.y = G.clamp(_hp.y, r.y + 0.25, r.y + 2.4); _ho.set(Math.sin(a + 0.35), 0.2, Math.cos(a + 0.35)); }
+    G.Schegge.colpo(tipo, _hp, _ho, Object.assign({ dopo: 0.09 }, o));
+  }
   function hitResource(res, tool, pow) {
     P._popPos = { x: res.x, y: res.y + Math.min(1.0, (res.height || 1) * 0.4), z: res.z };
     try { hitResource0(res, tool, pow); } finally { P._popPos = null; }
@@ -615,7 +622,7 @@
     };
     const hitPos = new V3(res.x, res.y + Math.min(1.2, res.height * 0.5), res.z);
     if (res.type === 'tree') {
-      G.FX.burst(hitPos.x, hitPos.y, hitPos.z, [0.6, 0.42, 0.25], 7, 2.2);
+      { const ax = tool === 'ascia', o = { res, lato: ax, corteccia: G.Schegge.cortecciaDi(res), n: ax ? 1 : 0.4 }; schegge('legno', 0, o); if (res.hp <= (ax ? 1.8 * pow : 0.5) || G.creative()) schegge('legno', 0, Object.assign({ rotto: true, dopo: 0.16 }, o)); }
       if (G.Audio) G.Audio.hit('wood');
       if (hp(tool === 'ascia' ? 1.8 * pow : 0.5)) fellTree(res);
       else if (tool !== 'ascia' && res.hp < 4 && !res.warned) { res.warned = true; G.UI.toast('Con un’ascia faresti molto prima'); }
@@ -626,11 +633,11 @@
         if (!P._rockTip || performance.now() - P._rockTip > 4000) { P._rockTip = performance.now(); G.UI.toast(res.vein ? 'Per estrarre il minerale serve un piccone' : 'Questa pietra è troppo grossa: serve un piccone', 'warn'); }
         return;
       }
-      G.FX.burst(hitPos.x, res.y + res.height * 0.6, hitPos.z, [0.6, 0.58, 0.55], 7, 2.4);
+      { const pk = tool === 'piccone', o = { col: res.obs ? [0.03, 0.025, 0.05] : G.Schegge.pietraA(res.x, res.z), minerale: G.Schegge.minerale(res.ore), ferro: pk && pow > 1.2, n: pk ? 1 : 0.4 }, t = P.target && P.target.t !== undefined ? P.target.t : 2; schegge('pietra', t, o); if (res.hp <= (pk ? 2 * pow : 0.5) || G.creative()) schegge('pietra', t, Object.assign({ rotto: true, dopo: 0.10 }, o)); }
       if (G.Audio) G.Audio.hit('stone');
       if (hp(tool === 'piccone' ? 2 * pow : 0.5)) { G.World.removeResource(res); P.give('pietra', res.vein ? 1 : Math.max(2, Math.round(2 + res.size * 2)));
         if (res.vein) P.give(res.ore, res.ore === 'oro_grezzo' ? 1 + (Math.random() < 0.4 ? 1 : 0) : 2 + ((Math.random() * 2) | 0));
-        else if (res.ore && Math.random() < 0.7) P.give(res.ore, 1 + (Math.random() < 0.3 ? 1 : 0)); else { const rr = Math.random(), mt = G.climate(res.x, res.z).mt; if (rr < 0.12) P.give('carbone', 1); else if (rr < 0.22 + mt * 0.1) P.give('ferro_grezzo', 1); else if (rr < 0.245 + mt * 0.04) P.give('oro_grezzo', 1); } G.FX.burst(res.x, res.y + 0.4, res.z, [0.6, 0.58, 0.55], 20, 3); }
+        else if (res.ore && Math.random() < 0.7) P.give(res.ore, 1 + (Math.random() < 0.3 ? 1 : 0)); else { const rr = Math.random(), mt = G.climate(res.x, res.z).mt; if (rr < 0.12) P.give('carbone', 1); else if (rr < 0.22 + mt * 0.1) P.give('ferro_grezzo', 1); else if (rr < 0.245 + mt * 0.04) P.give('oro_grezzo', 1); }  }
     } else if (res.type === 'bush') {
       G.FX.burst(hitPos.x, res.y + 0.6, hitPos.z, [0.3, 0.5, 0.2], 10, 2);
       if (G.Audio) G.Audio.hit('leaf');
@@ -677,7 +684,7 @@
     G.anims.push({ t: 0, dur: 2.2, fn(k, done) {
       const a = Math.pow(k, 2.2) * (Math.PI / 2 - 0.08);
       pivot.rotation.set(0, 0, 0); pivot.rotateY(away); pivot.rotateX(a);
-      if (done) { G.FX.burst(res.x + Math.sin(away) * res.height * 0.5, res.y + 0.5, res.z + Math.cos(away) * res.height * 0.5, [0.35, 0.5, 0.2], 30, 4); G.scene.remove(pivot); if (G.Audio) G.Audio.thud(); }
+      if (done) { G.Schegge.colpo('foglie', new V3(res.x + Math.sin(away) * res.height * 0.5, res.y + 0.5, res.z + Math.cos(away) * res.height * 0.5), new V3(0, 1, 0), { n: 2.4, col: [0.14, 0.27, 0.07] }); G.scene.remove(pivot); if (G.Audio) G.Audio.thud(); }
     } });
     if (G.Audio) G.Audio.creak();
     const logs = res.sub === 'gigante' ? 7 : res.sub === 'pine' ? 4 : res.sub === 'secco' ? 1 : 3;

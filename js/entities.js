@@ -504,13 +504,6 @@
     FX.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3);
     G.scene.add(FX.mesh);
     FX.parts = [];
-    // foglie che cadono
-    const lg = new THREE.PlaneGeometry(0.14, 0.1);
-    const lmat = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.9 });
-    FX.leafMesh = new THREE.InstancedMesh(lg, lmat, 260); FX.leafMesh.frustumCulled = false; FX.leafMesh.count = 0;
-    FX.leafMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(260 * 3), 3);
-    G.scene.add(FX.leafMesh);
-    FX.leaves = [];
     // bolle
     const bmat = new THREE.MeshStandardMaterial({ color: 0xcfefff, roughness: 0.1, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.CustomBlending, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
     FX.bubbleMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.03, 6, 4), bmat, 200); FX.bubbleMesh.frustumCulled = false; FX.bubbleMesh.count = 0;
@@ -529,6 +522,7 @@
   FX.bubble = function (x, y, z) { if (FX.bubbles.length < 200) FX.bubbles.push({ p: new V3(x, y, z), life: 4, s: 0.5 + Math.random() * 1.2, ph: Math.random() * 6 }); };
   const _mm = new THREE.Matrix4(), _qq = new THREE.Quaternion(), _ee = new THREE.Euler(), _ss = new V3();
   FX.update = function (dt, player, t) {
+    G.Schegge.update(dt);
     let i = 0; const arr = FX.mesh.instanceMatrix.array, carr = FX.mesh.instanceColor.array;
     for (let k = FX.parts.length - 1; k >= 0; k--) {
       const p = FX.parts[k];
@@ -543,32 +537,7 @@
     }
     FX.mesh.count = i; FX.mesh.instanceMatrix.needsUpdate = true; FX.mesh.instanceColor.needsUpdate = true;
 
-    // foglie: nascono dalle chiome vicine
-    if (W().settings.fx && FX.leaves.length < 250 && Math.random() < dt * 14) {
-      const trees = [];
-      W().nearby(player.pos.x, player.pos.z, 30, (r) => { if (r.type === 'tree' && r.sub !== 'pine') trees.push(r); });
-      if (trees.length) {
-        const tr = trees[(Math.random() * trees.length) | 0];
-        const autumn = Math.random();
-        const c = tr.sub === 'palm' ? [0.55, 0.6, 0.25] : autumn < 0.5 ? [0.35, 0.5, 0.15] : autumn < 0.8 ? [0.75, 0.6, 0.15] : [0.7, 0.3, 0.1];
-        FX.leaves.push({ p: new V3(tr.x + (Math.random() - 0.5) * 4, tr.y + tr.height * (0.6 + Math.random() * 0.3), tr.z + (Math.random() - 0.5) * 4), life: 12, ph: Math.random() * 6, c, rest: 0 });
-      }
-    }
-    i = 0; const la = FX.leafMesh.instanceMatrix.array, lc = FX.leafMesh.instanceColor.array;
-    const wind = 0; // le foglie cadono dritte: il vento non le sposta
-    for (let k = FX.leaves.length - 1; k >= 0; k--) {
-      const l = FX.leaves[k];
-      l.life -= dt; if (l.life <= 0) { FX.leaves.splice(k, 1); continue; }
-      const gh = G.heightAt(l.p.x, l.p.z);
-      if (l.p.y > Math.max(gh, 0) + 0.03) {
-        l.p.y -= dt * (0.6 + Math.sin(t * 2 + l.ph) * 0.25);
-        l.p.x += dt * (Math.sin(t * 1.3 + l.ph) * 0.8 + 0.6 * wind); l.p.z += dt * (Math.cos(t * 1.1 + l.ph) * 0.6 + 0.3 * wind);
-      } else l.life = Math.min(l.life, 3);
-      const s = Math.min(1, l.life);
-      _mm.compose(l.p, _qq.setFromEuler(_ee.set(Math.sin(t * 3 + l.ph) * 1.2, t * 1.5 + l.ph, Math.cos(t * 2.4 + l.ph))), _ss.set(s, s, s));
-      _mm.toArray(la, i * 16); lc[i * 3] = l.c[0]; lc[i * 3 + 1] = l.c[1]; lc[i * 3 + 2] = l.c[2]; i++;
-    }
-    FX.leafMesh.count = i; FX.leafMesh.instanceMatrix.needsUpdate = true; FX.leafMesh.instanceColor.needsUpdate = true;
+    G.Foglie.update(dt, player, t); // foglie secche dagli alberi, col vento (js/foglie.js)
 
     // bolle
     i = 0; const ba = FX.bubbleMesh.instanceMatrix.array;

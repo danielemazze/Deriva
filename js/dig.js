@@ -201,7 +201,7 @@
       if (!vein && surf > 3 && Math.random() < 0.06) P.give('carbone', 1);
       if (vol && Math.random() < 0.3) P.give('ossidiana', 1);
     }
-    G.FX.burst(hx, hy, hz, rocky ? [0.55, 0.53, 0.5] : [0.42, 0.31, 0.2], 14, 2.4);
+    if (rocky) G.Schegge.colpo('pietra', new THREE.Vector3(hx, hy, hz), new THREE.Vector3(-d.x, Math.max(0.1, -d.y), -d.z), { col: G.Schegge.pietraA(hx, hz), ferro: tool === 'piccone' && (pow || 1) > 1.2, n: 1.4, dopo: 0.09 }); else G.FX.burst(hx, hy, hz, [0.42, 0.31, 0.2], 14, 2.4);
     if (G.Audio) { if (rocky) G.Audio.hit('stone'); else G.Audio.dig(); }
     P.swingT = 1;
     if (!D._tip) { D._tip = 1; G.UI.toast('Scavi il terreno: con il piccone e la pala puoi farti tunnel, cantine e case dentro la montagna', 'good'); }

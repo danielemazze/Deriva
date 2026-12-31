@@ -77,7 +77,7 @@
     if (!stone && tool !== 'ascia' && tool !== 'piccone' && !G.creative()) { if (!D._w || performance.now() - D._w > 3000) { D._w = performance.now(); G.UI.toast('Per smontare il legno serve l’ascia'); } return true; }
     const need = (stone ? 7 : 4) / Math.max(0.5, pow || 1);
     const n = (hits.get(id) || 0) + (G.creative() ? 99 : 1); hits.set(id, n);
-    G.FX.burst(p.x, p.y, p.z, stone ? [0.62, 0.6, 0.56] : [0.6, 0.45, 0.3], 7, 2.2);
+    G.Schegge.colpo(stone ? 'pietra' : 'legno', p, d.clone().multiplyScalar(-1).setY(0.2), { col: [0.19, 0.17, 0.15], ferro: stone && pow > 1.2, dopo: 0.09 });
     if (G.Audio) G.Audio.hit(stone ? 'stone' : 'wood');
     if (n < need) return true;
     hits.delete(id);
@@ -95,7 +95,7 @@
     if (wall) give('muro'); if (floor) give('pavimento'); if (!wall && !floor) give('muro');
     if (stone && Math.random() < 0.5) P.give('pietra', 2); else if (!stone && Math.random() < 0.5) P.give('assi', 2);
     P._popPos = null;
-    G.FX.burst(c[0], c[1], c[2], stone ? [0.62, 0.6, 0.56] : [0.6, 0.45, 0.3], 22, 4);
+    G.Schegge.colpo(stone ? 'pietra' : 'legno', new THREE.Vector3(c[0], c[1], c[2]), new THREE.Vector3(0, 0.4, 0), { col: [0.19, 0.17, 0.15], rotto: true });
     if (G.Audio) G.Audio.hit(stone ? 'stone' : 'wood');
     G.saveSoon && G.saveSoon();
     return true;

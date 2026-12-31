@@ -64,12 +64,12 @@
   const hemi = new THREE.HemisphereLight(0x88aacc, 0x445533, 0.5); scene.add(hemi);
   const amb = new THREE.AmbientLight(0xffffff, 0.1); scene.add(amb);
 
-  let rtA, rtB, rtC, rtD, rtE, post, water, sky;
+  let rtA, rtB, rtC, rtD, rtE, rtF = null, post, water, sky;
   function makeTargets() {
     const w = Math.max(2, Math.floor(innerWidth * G.pixelRatio)), h = Math.max(2, Math.floor(innerHeight * G.pixelRatio));
     if (rtA && G.rtSize && G.rtSize[0] === w && G.rtSize[1] === h && !!rtE === !!G.fsr && (!rtE || rtE.width === canvas.width && rtE.height === canvas.height)) return;
     if (rtA) rtA.depthTexture.dispose();
-    for (const r of [rtA, rtB, rtC, rtD, rtE]) if (r) r.dispose();
+    for (const r of [rtA, rtB, rtC, rtD, rtE, rtF]) if (r) r.dispose(); rtF = null; // rtF: serve solo alla sfocatura di movimento, si crea al primo uso
     const opt = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
     rtA = new THREE.WebGLRenderTarget(w, h, opt);
     rtA.depthTexture = new THREE.DepthTexture(w, h); rtA.depthTexture.type = THREE.UnsignedIntType;
@@ -297,7 +297,7 @@
     if (G.Sea && G.Sea.station) G.Sea.stationLeave(null); if (G.Stealth) G.Stealth.reset();
     G.state = { removed: new Set(), chests: {}, ops: [] }; G.voiceGlobal = false; G.keepInv = false; if (G.Drops) G.Drops.clear(); if (G.Sea) G.Sea.clear(); if (G.Caves && G.Caves.resetHidden) G.Caves.resetHidden();
     if (G.POI) G.POI.reset();
-    if (G.Prato) G.Prato.clear(); if (G.Campi) G.Campi.clear();
+    if (G.Prato) G.Prato.clear(); if (G.Campi) G.Campi.clear(); G.Schegge.clear(); G.Foglie.clear(); G.Mosso.reset();
     if (G.Structures && G.Structures.group) G.Structures.clear();
     if (G.MapUI) G.MapUI.reset();
     if (G.Combat) G.Combat.clear();
@@ -670,7 +670,10 @@
     renderer.render(post.scene, post.cam); mark('post');
     if (useFxaa) {
       post.fxaa.uniforms.t.value = rtC.texture; post.fxaa.uniforms.uRes.value.set(G.rtSize[0], G.rtSize[1]);
-      post.quad.material = post.fxaa; renderer.setRenderTarget(G.fsr ? rtD : null); renderer.render(post.scene, post.cam); mark('fxaa');
+      const mosso = G.Mosso.prepare(camera, paused ? 0 : dt, G.rtSize[0], G.rtSize[1]), last8 = G.fsr ? rtD : null;
+      if (mosso && !rtF) rtF = new THREE.WebGLRenderTarget(G.rtSize[0], G.rtSize[1], { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
+      post.quad.material = post.fxaa; renderer.setRenderTarget(mosso ? rtF : last8); renderer.render(post.scene, post.cam); mark('fxaa');
+      if (mosso) { const m = G.Mosso.material(); m.uniforms.t.value = rtF.texture; m.uniforms.tDepth.value = rtA.depthTexture; post.quad.material = m; renderer.setRenderTarget(last8); renderer.render(post.scene, post.cam); mark('mosso'); }
       if (G.fsr) {
         post.easu.uniforms.t.value = rtD.texture; post.easu.uniforms.uK.value.set(rtD.width / rtE.width, rtD.height / rtE.height); post.quad.material = post.easu; renderer.setRenderTarget(rtE); renderer.render(post.scene, post.cam);
         post.rcas.uniforms.t.value = rtE.texture; post.quad.material = post.rcas; renderer.setRenderTarget(null); renderer.render(post.scene, post.cam); mark('fsr');

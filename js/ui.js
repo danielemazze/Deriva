@@ -964,7 +964,7 @@
         <h5>Notte</h5><div class="sgrid">        <div class="opt"><label>Luna di notte<small>di notte il cielo diventa blu-viola, con nebulose e una grande luna</small></label><div class="seg small">${[['rossa', 'Rossa'], ['argento', 'Argento']].map(([k, n]) => `<button data-gmoon="${k}" class="${(S.moon || 'rossa') === k ? 'on' : ''}">${n}</button>`).join('')}</div></div></div>
         <h5>Shaders</h5><div class="sgrid">${chk('o-shaders', 'Shaders', !!S.shaders, 'stile «Complementary»: luce volumetrica e bagliore più forti, foschia in lontananza, colori caldi e vivi · pesa di più sulla scheda video')}</div>
         <h5>Dettagli</h5><div class="sgrid">
-        ${chk('o-shadow', 'Ombre', S.shadows)}${chk('o-ao', 'Occlusione ambientale', S.ao !== false, 'ombre di contatto più realistiche')}${chk('o-god', 'Raggi di sole', S.godrays)}${chk('o-fx', 'Foglie e particelle', S.fx)}${chk('o-lucev', 'Luce volumetrica', S.vol !== false, 'raggi veri tra gli alberi e nella foschia · serve «Ombre»')}${chk('o-mirror', 'Specchio dei laghi', S.mirror !== false, 'solo in Alta e Ultra: vicino a un lago la scena si disegna due volte')}${chk('o-lampi', 'Lampi forti', S.lampi !== false, 'spegni se i lampi nel cielo ti danno fastidio: restano, ma molto più tenui')}${chk('o-bloom', 'Bagliore (bloom)', S.bloom !== false, 'sole, fuochi, finestre e riflessi brillano')}
+        ${chk('o-shadow', 'Ombre', S.shadows)}${chk('o-ao', 'Occlusione ambientale', S.ao !== false, 'ombre di contatto più realistiche')}${chk('o-god', 'Raggi di sole', S.godrays)}${chk('o-fx', 'Foglie e particelle', S.fx)}${chk('o-lucev', 'Luce volumetrica', S.vol !== false, 'raggi veri tra gli alberi e nella foschia · serve «Ombre»')}${chk('o-mirror', 'Specchio dei laghi', S.mirror !== false, 'solo in Alta e Ultra: vicino a un lago la scena si disegna due volte')}${chk('o-lampi', 'Lampi forti', S.lampi !== false, 'spegni se i lampi nel cielo ti danno fastidio: restano, ma molto più tenui')}${chk('o-bloom', 'Bagliore (bloom)', S.bloom !== false, 'sole, fuochi, finestre e riflessi brillano')}${chk('o-mosso', 'Sfocatura di movimento', S.mosso !== false, 'motion blur: scie quando giri la visuale o dai un colpo · da Media in su')}${opt('o-mossok', 'Forza della sfocatura', 0.25, 1.5, 0.05, S.mossoK === undefined ? 1 : S.mossoK, (v) => `${Math.round(v * 100)}%`)}
         ${opt('o-view', 'Distanza visiva', 2, 7, 1, S.view, (v) => `${v * 64 * 2} m`)}
         ${opt('o-grass', 'Densità dell’erba', 0, 1.6, 0.1, S.grass, (v) => `${Math.round(v * 100)}%`)}
         ${opt('o-pixel', 'Risoluzione di disegno', 0.5, 1.5, 0.05, S.pixel, (v) => `${Math.round(v * 100)}%`)}<p class="note">Sotto il 100% l’immagine viene ricostruita alla risoluzione dello schermo (FSR): molti più FPS con poca differenza. Sopra il 100% i bordi sono più puliti, ma pesa molto.</p>
@@ -1190,14 +1190,14 @@
     }
     const base = G.PRESETS[S.preset] || G.PRESETS.media;
     const map = { 'o-shadow': ['shadows', v ? (base.shadows || 1024) : 0], 'o-god': ['godrays', v], 'o-fx': ['fx', v], 'o-view': ['view', v], 'o-grass': ['grass', v], 'o-pixel': ['pixel', v], 'o-fov': ['fov', v], 'o-sens': ['sens', v], 'o-vol': ['volume', v],
-      'o-ao': ['ao', v], 'o-lucev': ['vol', v], 'o-bloom': ['bloom', v], 'o-lampi': ['lampi', v], 'o-mirror': ['mirror', v], 'o-shaders': ['shaders', v], 'o-f3': ['f3', v], 'o-minimap': ['minimap', v], 'o-dyn': ['dynres', v], 'o-fps': ['showFps', v], 'o-ping': ['showPing', v], 'o-hints': ['hints', v], 'o-full': ['fullscreen', v], 'o-vsync': ['vsync', v] };
+      'o-ao': ['ao', v], 'o-lucev': ['vol', v], 'o-bloom': ['bloom', v], 'o-mosso': ['mosso', v], 'o-mossok': ['mossoK', v], 'o-lampi': ['lampi', v], 'o-mirror': ['mirror', v], 'o-shaders': ['shaders', v], 'o-f3': ['f3', v], 'o-minimap': ['minimap', v], 'o-dyn': ['dynres', v], 'o-fps': ['showFps', v], 'o-ping': ['showPing', v], 'o-hints': ['hints', v], 'o-full': ['fullscreen', v], 'o-vsync': ['vsync', v] };
     if (!map[t.id]) return;
     const [k, val] = map[t.id];
     if (['shadows', 'godrays', 'ao', 'view', 'pixel'].includes(k) && G.adaptReset) G.adaptReset();
     S[k] = val;
     if (['shadows', 'godrays', 'fx', 'view', 'grass', 'pixel'].includes(k) && S.preset !== 'custom') { S.basePreset = S.preset; S.preset = 'custom'; }
     const o = $(t.id + '-o');
-    if (o) o.textContent = { 'o-view': `${v * 128} m`, 'o-grass': `${Math.round(v * 100)}%`, 'o-pixel': `${Math.round(v * 100)}%`, 'o-fov': `${v}°`, 'o-sens': `${(+v).toFixed(2)}×`, 'o-vol': `${Math.round(v * 100)}%` }[t.id] || '';
+    if (o) o.textContent = { 'o-view': `${v * 128} m`, 'o-grass': `${Math.round(v * 100)}%`, 'o-pixel': `${Math.round(v * 100)}%`, 'o-mossok': `${Math.round(v * 100)}%`, 'o-fov': `${v}°`, 'o-sens': `${(+v).toFixed(2)}×`, 'o-vol': `${Math.round(v * 100)}%` }[t.id] || '';
     G.applySettings(k);
     document.querySelectorAll('[data-preset]').forEach((b) => b.classList.toggle('on', b.dataset.preset === S.preset));
   }
