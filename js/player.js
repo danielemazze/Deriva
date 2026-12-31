@@ -201,7 +201,7 @@
         if (Math.random() < dt * 2 && P.under) G.FX.bubble(P.pos.x + _f.x * 0.3, P.pos.y + EYE - 0.1, P.pos.z + _f.z * 0.3);
       } else {
         const wading = depth > 0.4;
-        const sp = (P.mount ? G.Mount.speed(P, sprint) : sprint ? 6.4 * G.Skills.mul('corsa', 0.004) : P.crouch ? 2.1 : 4.2) * (wading ? 0.6 : 1) * (G.Climate ? G.Climate.speedMul() : 1);
+        const sp = (P.mount ? G.Mount.speed(P, sprint) : sprint ? 6.4 * G.Skills.mul('corsa', 0.004) : P.crouch ? 2.1 : 4.2) * (wading ? 0.6 : 1) * (G.Climate ? G.Climate.speedMul() * G.Tempesta.walk(P) : 1);
         const acc = P.onGround ? 14 : 3;
         P.vel.x += (_dir.x * sp - P.vel.x) * Math.min(1, dt * acc);
         P.vel.z += (_dir.z * sp - P.vel.z) * Math.min(1, dt * acc);

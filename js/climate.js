@@ -27,6 +27,7 @@
     nuvoloso: { n: 'Nuvoloso', icon: 'nuvola', cloud: 0.78, rain: 0, storm: 0, heat: 0, dry: 0, wind: 1, dur: [200, 420] },
     pioggia: { n: 'Pioggia', icon: 'pioggia', cloud: 0.95, rain: 0.75, storm: 0, heat: 0, dry: 0, wind: 2, dur: [200, 420] },
     temporale: { n: 'Temporale', icon: 'temporale', cloud: 1, rain: 1, storm: 1, heat: 0, dry: 0, wind: 4, dur: [160, 320] },
+    tempesta: { n: 'Tempesta', icon: 'tempesta', cloud: 1, rain: 1, storm: 1, heat: 0, dry: 0, wind: 7, dur: [270, 390] },
     caldo: { n: 'Caldo torrido', icon: 'caldo', cloud: 0.08, rain: 0, storm: 0, heat: 1, dry: 0.3, wind: -2, dur: [300, 600] },
     siccita: { n: 'Siccità', icon: 'siccita', cloud: 0.04, rain: 0, storm: 0, heat: 0.7, dry: 1, wind: -3, dur: [480, 900] },
   };
@@ -35,6 +36,7 @@
     nuvoloso: [['pioggia', 0.45], ['sereno', 0.35], ['temporale', 0.2]],
     pioggia: [['nuvoloso', 0.4], ['temporale', 0.3], ['sereno', 0.3]],
     temporale: [['pioggia', 0.6], ['nuvoloso', 0.4]],
+    tempesta: [['sereno', 1]],
     caldo: [['sereno', 0.5], ['siccita', 0.3], ['nuvoloso', 0.2]],
     siccita: [['caldo', 0.4], ['sereno', 0.4], ['nuvoloso', 0.2]],
   };
@@ -42,21 +44,22 @@
   // valori attuali (sfumati) visti dal giocatore
   C.cur = { cloud: 0.32, rain: 0, snow: 0, storm: 0, heat: 0, dry: 0, wind: 0 };
   C.reset = function (st) {
-    C.state = Object.assign({ kind: 'sereno', t: 500, lock: false }, st || {});
+    C.state = Object.assign({ kind: 'sereno', t: 500, lock: false, e: 0, tm: G.Tempesta.next(true) }, st || {});
     if (!C.KINDS[C.state.kind]) C.state.kind = 'sereno';
     const K = C.KINDS[C.state.kind];
     Object.assign(C.cur, { cloud: K.cloud, rain: K.rain, snow: 0, storm: K.storm, heat: K.heat, dry: K.dry, wind: K.wind });
-    C.vort.clear(); C.flash = 0;
+    if (C.state.kind === 'tempesta') { C.localAt(0, 0, C.cur); C.cur.snow = 0; }
+    C.vort.clear(); C.flash = 0; G.Tempesta.reset();
   };
-  C.serialize = () => ({ kind: C.state.kind, t: Math.round(C.state.t), lock: C.state.lock || false, dir: +G.Boats.wind.dir.toFixed(3), moon: +G.moonOffset.toFixed(3) });
+  C.serialize = () => ({ kind: C.state.kind, t: Math.round(C.state.t), lock: C.state.lock || false, e: Math.round(C.state.e || 0), tm: Math.round(C.state.tm || 0), dir: +G.Boats.wind.dir.toFixed(3), moon: +G.moonOffset.toFixed(3) });
   C.load = function (w) { if (!w) { C.reset(); return; } C.reset(w); if (w.dir !== undefined) G.Boats.wind.dir = w.dir; G.moonOffset = w.moon || 0; };
   C.setWeather = function (kind, lock, quiet) {
     if (!C.KINDS[kind]) return false;
-    const K = C.KINDS[kind];
-    C.state.kind = kind; C.state.t = K.dur[0] + Math.random() * (K.dur[1] - K.dur[0]); C.state.lock = !!lock;
+    const K = C.KINDS[kind], was = C.state.kind;
+    C.state.kind = kind; C.state.t = K.dur[0] + Math.random() * (K.dur[1] - K.dur[0]); C.state.lock = !!lock; C.state.e = 0; if (kind === 'tempesta') C.state.tm = G.Tempesta.next();
     // col cambio di tempo il vento gira
-    if (kind === 'temporale' || kind === 'pioggia' || Math.random() < 0.5) C.windTarget = G.Boats.wind.dir + (Math.random() - 0.5) * 2.6;
-    if (!quiet && G.UI) G.UI.toast(weatherMsg(kind));
+    if (kind === 'tempesta' || kind === 'temporale' || kind === 'pioggia' || Math.random() < 0.5) C.windTarget = G.Boats.wind.dir + (Math.random() - 0.5) * 2.6;
+    if (!quiet && G.UI && kind !== 'tempesta' && was !== 'tempesta') G.UI.toast(weatherMsg(kind)); // la tempesta ha i suoi avvisi
     if (G.Net && G.Net.on && G.Net.isHost) G.Net.timeT = 0;
     return true;
   };
@@ -78,6 +81,7 @@
     out.dry = K.dry * (0.4 + hot * 0.6);
     out.cloud = K.cloud;
     out.wind = K.wind;
+    if (C.state.kind === 'tempesta') { const f = G.Tempesta.force(C.state), c = G.smooth(0, 26, C.state.e || 0) * (C.state.lock ? 1 : 0.4 + 0.6 * G.smooth(0, 40, C.state.t)); out.rain *= f; out.snow *= f; out.storm *= f; out.cloud = 0.45 + 0.55 * c; out.wind = G.Tempesta.wind(C.state); }
     return out;
   };
 
@@ -242,11 +246,12 @@
 
   /* ---------------- AGGIORNAMENTO ---------------- */
   const _l = {};
-  C.flash = 0; C.bolt = null;
+  C.flash = 0;
   C.update = function (dt, P, playing) {
     const host = !(G.Net && G.Net.on && !G.Net.isHost);
     if (playing && host && !C.state.lock) {
       C.state.t -= dt;
+      if (C.state.kind !== 'tempesta' && (C.state.tm -= dt) <= 0) C.setWeather('tempesta', false);
       if (C.state.t <= 0) C.setWeather(pickNext(C.state.kind), false);
     }
     // vento: la direzione generale gira piano, e di più a ogni cambio di tempo
@@ -264,27 +269,12 @@
     if (playing) { updateVortices(dt, P); updateBody(dt, P); }
     // fulmini
     C.flash = Math.max(0, C.flash - dt * 4);
-    if (C.cur.storm > 0.5 && Math.random() < dt * 0.09 * C.cur.storm) lightning(P);
-    if (C.bolt) { C.bolt.t -= dt; C.bolt.mesh.visible = C.bolt.t > 0 && (C.bolt.t > 0.12 || C.bolt.t % 0.06 < 0.03); if (C.bolt.t <= 0) { G.scene.remove(C.bolt.mesh); C.bolt.mesh.geometry.dispose(); C.bolt = null; } }
+    G.Tempesta.update(dt, P, playing);
     Precip.update(dt, P);
     if (G.Audio && G.Audio.weather) G.Audio.weather(C.cur, C.trapped.size ? 1 : vortexNear(P));
   };
   function vortexNear(P) { let k = 0; for (const v of C.vort.values()) { const d = Math.hypot(P.pos.x - v.x, P.pos.z - v.z); k = Math.max(k, v.s * (1 - G.smooth(v.R, v.R * 3, d))); } return k; }
-  function lightning(P) {
-    C.flash = 1;
-    const a = Math.random() * TAU, d = 120 + Math.random() * 500;
-    const x = P.pos.x + Math.cos(a) * d, z = P.pos.z + Math.sin(a) * d;
-    if (C.bolt) { G.scene.remove(C.bolt.mesh); C.bolt.mesh.geometry.dispose(); }
-    const pts = []; let px = x, py = 260, pz = z;
-    const gy = Math.max(G.SEA, G.heightAt(x, z));
-    while (py > gy) { pts.push(new THREE.Vector3(px, py, pz)); px += (Math.random() - 0.5) * 18; pz += (Math.random() - 0.5) * 18; py -= 12 + Math.random() * 16; }
-    pts.push(new THREE.Vector3(px, gy, pz));
-    const g = new THREE.BufferGeometry().setFromPoints(pts);
-    const mesh = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xeef4ff, transparent: true, opacity: 0.95, fog: false }));
-    mesh.frustumCulled = false; mesh.renderOrder = 15; G.scene.add(mesh);
-    C.bolt = { mesh, t: 0.28 };
-    if (G.Audio && G.Audio.thunder) G.Audio.thunder(d);
-  }
+  const _tc = new THREE.Color();
   // cielo: nuvole, luce velata, lampi, luna
   C.applySky = function (S) {
     const c = C.cur, over = G.smooth(0.45, 1.0, c.cloud);
@@ -295,16 +285,18 @@
     const gh = (S.hor.r + S.hor.g + S.hor.b) / 3;
     S.hor.lerp(new THREE.Color(gh, gh, gh * 1.04), over * 0.6);
     S.glow.multiplyScalar(1 - over * 0.8);
+    // tempesta: cielo di piombo con una punta di verde, sole quasi spento
+    const T = G.Tempesta.k; if (T > 0) { S.light.multiplyScalar(1 - T * 0.72); S.sunCol.multiplyScalar(1 - T * 0.85); const g = (S.zen.r + S.zen.g + S.zen.b) / 3, h = (S.hor.r + S.hor.g + S.hor.b) / 3; S.zen.lerp(_tc.setRGB(g * 0.26, g * 0.33, g * 0.36), T * 0.95); S.hor.lerp(_tc.setRGB(h * 0.25, h * 0.31, h * 0.32), T * 0.95); S.amb.multiplyScalar(1 - T * 0.3); }
     // di notte la luna illumina secondo la fase
     if (S.lightDir === S.moon) S.light.multiplyScalar(0.3 + C.moonLight() * 1.4);
-    if (C.flash > 0) { const f = C.flash * C.flash; S.zen.addScalar(f * 0.5); S.hor.addScalar(f * 0.6); S.amb.addScalar(f * 0.4); }
+    if (C.flash > 0) { const f = C.flash * C.flash * (1 - G.Tempesta.k * 0.5); S.zen.addScalar(f * 0.5); S.hor.addScalar(f * 0.6); S.amb.addScalar(f * 0.4); }
     S.heat = c.heat;
   };
 
   /* ---------------- PIOGGIA E NEVE ---------------- */
   const Precip = (C.Precip = {});
   Precip.init = function () {
-    const N = G.lowQ && G.lowQ() ? 900 : 2200;
+    const N = G.lowQ && G.lowQ() ? 1300 : 5600; Precip.N = N;
     const pos = new Float32Array(N * 2 * 3), seed = new Float32Array(N * 2 * 4);
     for (let i = 0; i < N; i++) {
       const x = Math.random(), y = Math.random(), z = Math.random(), s = Math.random();
@@ -313,23 +305,23 @@
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aSeed', new THREE.BufferAttribute(seed, 4));
     const mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, fog: false,
-      uniforms: { uTime: G.shared.uTime, uCam: { value: new THREE.Vector3() }, uAmt: { value: 0 }, uSnow: { value: 0 }, uWind: { value: new THREE.Vector2() }, uLight: { value: 1 } },
-      vertexShader: `attribute vec4 aSeed; uniform float uTime, uSnow; uniform vec3 uCam; uniform vec2 uWind; varying float vA;
+      uniforms: { uTime: G.shared.uTime, uCam: { value: new THREE.Vector3() }, uAmt: { value: 0 }, uSnow: { value: 0 }, uWind: { value: new THREE.Vector2() }, uOff: { value: new THREE.Vector2() }, uTem: { value: 0 }, uLight: { value: 1 } },
+      vertexShader: `attribute vec4 aSeed; uniform float uTime, uSnow; uniform vec3 uCam; uniform vec2 uWind, uOff; uniform float uTem; varying float vA;
         void main(){
           vec3 B = vec3(46.0, 28.0, 46.0);
           float sp = mix(17.0, 1.6, uSnow) * (0.8 + aSeed.w * 0.4);
           vec3 p = aSeed.xyz * B;
-          p.y -= uTime * sp; p.xz += uWind * uTime * mix(0.35, 1.2, uSnow);
+          p.y -= uTime * sp; p.xz += uOff * (0.85 + aSeed.w * 0.3);
           if (uSnow > 0.5) { p.x += sin(uTime * 1.3 + aSeed.w * 40.0) * 0.6; p.z += cos(uTime * 1.1 + aSeed.w * 30.0) * 0.6; }
           p = mod(p - uCam + B * 0.5, B) - B * 0.5 + uCam;
           // la goccia è una striscia orientata con la caduta; il fiocco un trattino corto
-          float len = mix(0.75, 0.06, uSnow);
-          p.y += position.y * len; p.xz += position.y * uWind * len * 0.06;
+          float len = mix(0.75, 0.06, uSnow) * (1.0 + uTem * 0.7);
+          p.y += position.y * len; p.xz += position.y * uWind * len * (0.06 + uTem * 0.05);
           vA = position.y;
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
         }`,
-      fragmentShader: `uniform float uAmt, uSnow, uLight; varying float vA;
-        void main(){ float a = mix(0.32, 0.9, uSnow) * uAmt * mix(1.0 - vA * 0.6, 1.0, uSnow); gl_FragColor = vec4(vec3(0.78, 0.84, 0.9) * mix(0.55, 1.1, uSnow) * uLight, a); }`,
+      fragmentShader: `uniform float uAmt, uSnow, uLight, uTem; varying float vA;
+        void main(){ float a = mix(0.32 + uTem * 0.26, 0.9, uSnow) * uAmt * mix(1.0 - vA * 0.6, 1.0, uSnow); gl_FragColor = vec4(vec3(0.78, 0.84, 0.9) * mix(0.55, 1.1, uSnow) * uLight, a); }`,
     });
     Precip.mesh = new THREE.LineSegments(g, mat); Precip.mesh.frustumCulled = false; Precip.mesh.renderOrder = 12; Precip.mesh.visible = false;
     G.scene.add(Precip.mesh);
@@ -342,10 +334,12 @@
     u.uAmt.value += ((covered ? amt * 0.25 : amt) - u.uAmt.value) * Math.min(1, dt * 2);
     m.visible = u.uAmt.value > 0.02;
     if (!m.visible) return;
+    const tk = G.Tempesta.k; u.uTem.value = tk; m.geometry.setDrawRange(0, Math.round(Precip.N * (0.4 + 0.6 * tk)) * 2);
     u.uCam.value.copy(G.camera.position);
     u.uSnow.value = c.snow > c.rain ? 1 : 0;
     const wd = C.windDirAt(P.pos.x, P.pos.z), ws = C.windLevel() * 0.9;
     u.uWind.value.set(Math.sin(wd) * ws, Math.cos(wd) * ws);
+    { const q = dt * (u.uSnow.value ? 1.2 + tk : 0.35 + tk * 1.1), o = u.uOff.value; o.set((o.x + Math.sin(wd) * ws * q) % 4600, (o.y + Math.cos(wd) * ws * q) % 4600); } // spostamento sommato: se il vento cambia le gocce non saltano
     u.uLight.value = 0.25 + (G.sky ? G.sky.day : 1) * 0.75 + C.flash * 1.5;
   };
   C.init = function () { Precip.init(); C.reset(); };

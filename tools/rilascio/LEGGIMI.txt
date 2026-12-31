@@ -35,6 +35,19 @@ montagne con la neve. Il nome del bioma è accanto all'orologio.
 Nota: i biomi cambiano la forma del mondo, quindi un mondo creato con la
 versione precedente avrà isole diverse da come le ricordavi.
 
+NOVITÀ DELLA 1.27 «Tempesta»
+- Ogni tanto (circa ogni mezz'ora di gioco) arriva una tempesta: il vento
+  cala di colpo, il cielo si chiude, poi vento forte, pioggia fitta e mare
+  grosso per qualche minuto. Un avviso ti dice quando cercare un riparo.
+- Fulmini ramificati, lampi dentro le nuvole, foglie, sabbia e schiuma
+  che volano. Nei biomi freddi diventa una bufera di neve.
+- Controvento si cammina più piano. Gli abitanti si riparano in casa.
+- Le onde alte sono al largo; vicino a riva il mare si smorza. Le barche
+  lasciate ferme non affondano per colpa della tempesta.
+- Quando passa, il mare lascia corde, assi e altro sulle spiagge.
+- Impostazioni > «Lampi forti»: spegnila se i lampi danno fastidio.
+- Per provarla subito: /meteo tempesta (poi /meteo auto).
+
 NOVITÀ DELLA 1.26 «Ultra leggera»
 - La grafica Ultra pesa molto meno: metà dei triangoli per immagine,
   ombre più leggere, meno pixel disegnati e poi ricostruiti alla

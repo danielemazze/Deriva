@@ -843,8 +843,8 @@
       // galleggiamento: campiona le onde a prua, poppa e fianchi
       const hb = G.waveHeight(b.x + fx * T.L * 0.4, b.z + fz * T.L * 0.4, t), hs = G.waveHeight(b.x - fx * T.L * 0.4, b.z - fz * T.L * 0.4, t);
       const hl = G.waveHeight(b.x - fz * T.W * 0.45, b.z + fx * T.W * 0.45, t), hr = G.waveHeight(b.x + fz * T.W * 0.45, b.z - fx * T.W * 0.45, t);
-      const hc = (hb + hs + hl + hr) / 4 + (T.lift || 0);
-      const damp = Math.min(1, dt * 3.5);
+      const hm = (hb + hs + hl + hr) / 4, hc = hm + (T.lift || 0) + (G.Tempesta.k > 0 ? Math.max(0, G.waveHeight(b.x, b.z, t) - hm) * 0.9 * G.Tempesta.k : 0); // sulle creste ripide lo scafo sale, non ci passa dentro
+      const damp = Math.min(1, dt * (3.5 + G.Tempesta.k * 9)); // onde alte: lo scafo le segue più in fretta
       b.y += (hc - b.y) * damp;
       b.pitch += (-Math.atan2(hb - hs, T.L * 0.8) * 0.85 - b.pitch) * damp;
       b.roll += (Math.atan2(hl - hr, T.W * 0.9) * 0.8 + b.rudder * Math.min(Math.abs(b.speed), 6) * 0.012 - b.roll) * damp;

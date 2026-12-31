@@ -73,7 +73,7 @@
     const opt = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
     rtA = new THREE.WebGLRenderTarget(w, h, opt);
     rtA.depthTexture = new THREE.DepthTexture(w, h); rtA.depthTexture.type = THREE.UnsignedIntType;
-    rtB = new THREE.WebGLRenderTarget(w, h, Object.assign({ depthBuffer: false }, opt));
+    rtB = new THREE.WebGLRenderTarget(w, h, Object.assign({ depthBuffer: true }, opt)); // serve al mare: con le onde alte una cresta deve coprire quella dietro
     const o8 = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false };
     rtC = new THREE.WebGLRenderTarget(w, h, o8);
     rtD = G.fsr ? new THREE.WebGLRenderTarget(w, h, o8) : null; rtE = G.fsr ? new THREE.WebGLRenderTarget(canvas.width, canvas.height, o8) : null;
@@ -526,7 +526,7 @@
     G.shared.uSunInt.value = S.light.r * 0.5;
     const su = sky.material.uniforms;
     su.uCloud.value = G.Climate ? G.Climate.cur.cloud : 0.45; su.uMoonPh.value = G.Climate ? G.Climate.moonPhase() : 0.5;
-    su.uDark.value = S.dark; su.uMoonCol.value.copy(G.moonCol()); su.uSun.value.copy(S.sun); su.uMoon.value.copy(S.moon); su.uZen.value.copy(S.zen); su.uHor.value.copy(S.hor); su.uGlow.value.copy(S.glow); su.uSunCol.value.copy(S.sunCol); su.uNight.value = S.night;
+    su.uTem.value = G.Tempesta.k; su.uFl.value.copy(G.Tempesta.sky); su.uDark.value = S.dark; su.uMoonCol.value.copy(G.moonCol()); su.uSun.value.copy(S.sun); su.uMoon.value.copy(S.moon); su.uZen.value.copy(S.zen); su.uHor.value.copy(S.hor); su.uGlow.value.copy(S.glow); su.uSunCol.value.copy(S.sunCol); su.uNight.value = S.night;
 
     const P = G.Player;
     if (paused) {
@@ -588,7 +588,7 @@
     // nebbia: più fitta col buio, entro la distanza visiva
     const viewDist = G.settings.view * G.CHUNK;
     const wc = G.Climate ? G.Climate.cur : null;
-    const fogDen = (G.hiQ() ? 1.3 : 1.5) / viewDist * (wc ? 1 + wc.rain * 1.4 + wc.snow * 2.2 + wc.storm * 0.8 : 1);
+    const fogDen = (G.hiQ() ? 1.3 : 1.5) / viewDist * (wc ? 1 + wc.rain * 1.4 + wc.snow * 2.2 + wc.storm * 0.8 + G.Tempesta.k * 0.25 : 1);
     G.fogDen = fogDen;
     const spyK = G.Combat ? G.Combat.zoom || 0 : 0; // attraverso la lente la foschia quasi sparisce
 
@@ -646,7 +646,7 @@
         mh = G.SEA - 2 + bw[1] * 9 + morning * 4;
       }
       if (S.dark > 0) { mist = Math.max(mist, 0.5 * S.dark); mh = Math.max(mh, G.SEA + 4 * S.dark); }
-      pu.uMist.value = mist * (1 - spyK * 0.7); pu.uMistH.value = mh; pu.uDark.value = S.dark;
+      pu.uMist.value = mist * (1 - spyK * 0.7); pu.uMistH.value = mh; pu.uTem.value = G.Tempesta.k; pu.uDark.value = S.dark;
       const pre = G.settings.preset === 'custom' ? G.settings.basePreset : G.settings.preset;
       pu.uGodK.value = pre === 'ultra' ? 0.62 : pre === 'alta' ? 0.5 : 0.3;
       pu.uShader.value = G.settings.shaders && !S.dark ? 1 : 0; pu.uSeaY.value = G.SEA;

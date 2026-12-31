@@ -107,7 +107,7 @@
         if (G.Audio) G.Audio.hit('soft');
         break;
       }
-      case 'time': if (!N.isHost) { N.targetTime = m.time; if (m.vg !== undefined) G.voiceGlobal = !!m.vg; if (m.ki !== undefined) G.keepInv = !!m.ki; if (m.wind !== undefined) G.Boats.wind.dir = m.wind; if (m.lv !== undefined && m.lv !== G.WIND.level) G.setWind(m.lv); if (m.mode && m.mode !== G.mode) G.setMode(m.mode); if (m.en !== undefined && !!m.en === !!G.enemiesOff) G.setEnemies(!!m.en); if (m.wx && G.Climate) { const C = G.Climate; if (m.wx.kind !== C.state.kind) C.setWeather(m.wx.kind, m.wx.lock, false); C.state.t = m.wx.t; C.state.lock = !!m.wx.lock; G.moonOffset = m.wx.moon || 0; } } break;
+      case 'time': if (!N.isHost) { N.targetTime = m.time; if (m.vg !== undefined) G.voiceGlobal = !!m.vg; if (m.ki !== undefined) G.keepInv = !!m.ki; if (m.wind !== undefined) G.Boats.wind.dir = m.wind; if (m.lv !== undefined && m.lv !== G.WIND.level) G.setWind(m.lv); if (m.mode && m.mode !== G.mode) G.setMode(m.mode); if (m.en !== undefined && !!m.en === !!G.enemiesOff) G.setEnemies(!!m.en); if (m.wx && G.Climate) { const C = G.Climate; if (m.wx.kind !== C.state.kind) C.setWeather(m.wx.kind, m.wx.lock, false); C.state.t = m.wx.t; if (m.wx.e !== undefined) C.state.e = m.wx.e; C.state.lock = !!m.wx.lock; G.moonOffset = m.wx.moon || 0; } } break;
       case 'chat': G.UI.toast(`${m.from}: ${m.text}`); break;
       case 'padm': if (G.Admin) G.Admin.onCmd(m); break;
       case 'agone': { const a = G.Entities.byId.get(m.id); if (a) G.Entities.removeAnimal(a); (G.state.killed = G.state.killed || new Set()).add(m.id); break; }

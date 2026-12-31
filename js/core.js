@@ -82,14 +82,14 @@ G.PRESETS = {
   alta: { label: 'Alta', pixel: 0.85, shadows: 2048, godrays: true, view: 5, grass: 1.0, texSize: 1024, waterSeg: 280, fx: true, ao: true },
   ultra: { label: 'Ultra', pixel: 0.8, shadows: 3072, godrays: true, view: 6, grass: 1.4, texSize: 1024, waterSeg: 340, fx: true, ao: true },
 };
-G.VERSION = '1.26';
+G.VERSION = '1.27';
 // novità mostrate nella pagina principale (cambiano a ogni aggiornamento)
-G.NEWS = { v: '1.26', t: 'Ultra leggera', d: '27 dicembre 2026', items: [
-  ['corsa', 'La grafica Ultra pesa molto meno: a ogni immagine il gioco disegna circa la metà'],
-  ['occhio', 'Immagine ricostruita alla risoluzione dello schermo, con bordi più puliti'],
-  ['bussola', 'Molti meno scatti quando si esplora, si scava e si entra nelle grotte'],
-  ['sole', 'Se il PC fatica, la grafica adattiva cala prima dove si nota meno'],
-  ['fiore', 'Corrette le felci che a volte diventavano nere'],
+G.NEWS = { v: '1.27', t: 'Tempesta', d: '31 dicembre 2026', items: [
+  ['tempesta', 'Ogni tanto arriva una tempesta: prima la quiete, poi vento, pioggia fitta e mare grosso'],
+  ['temporale', 'Fulmini ramificati che accendono le nuvole e colpiscono anche vicino'],
+  ['ancora', 'In mare aperto le onde sono molto più alte: meglio stare vicino alla riva'],
+  ['luce', 'Quando passa, il mare lascia corde, assi e altro sulle spiagge'],
+  ['occhio', 'Nuova opzione «Lampi forti» per attenuare i lampi'],
 ] };
 /* versione web (anche per telefono): stesso gioco, pubblicato su GitHub Pages */
 G.WEB_URL = 'danielemazze.github.io/Deriva';

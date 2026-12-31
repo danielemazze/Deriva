@@ -198,7 +198,7 @@
     A.sea.f.frequency.setTargetAtTime(240 + wave * 420, n, 0.35);
     // col vento forte l'ululato cresce davvero (raffiche più lunghe e più acute)
     const wl = Math.max(0, Math.min(1, (wind - 0.08) / 1.9)), gust = 0.6 + 0.4 * Math.sin(t * (0.21 + wl * 0.3)) * Math.sin(t * (0.53 + wl * 0.4));
-    A.wind.g.gain.setTargetAtTime((0.005 + wl * 0.01 + wl * wl * 0.055 + Math.min(0.02, Math.max(0, P.pos.y - 8) * 0.0012) + (S.bi === G.BIOME.NEVE ? 0.01 : 0)) * gust, n, 0.8);
+    A.wind.g.gain.setTargetAtTime((0.005 + wl * 0.01 + wl * wl * 0.055 + G.Tempesta.k * (0.025 + G.Tempesta.gust * 0.035) + Math.min(0.02, Math.max(0, P.pos.y - 8) * 0.0012) + (S.bi === G.BIOME.NEVE ? 0.01 : 0)) * gust, n, 0.8);
     A.wind.f.frequency.setTargetAtTime(520 + wl * 650 + Math.sin(t * 0.3) * (250 + wl * 300), n, 0.5);
     A.leaves.g.gain.setTargetAtTime(S.forest * (0.0018 + wind * 0.003) * (0.35 + 0.65 * Math.max(0, Math.sin(t * 0.9) * Math.sin(t * 0.37 + 2) * 0.5 + 0.5)), n, 0.8); // fruscio a raffiche
     const hot = G.Climate && G.Climate.airTemp ? G.clamp((G.Climate.airTemp(P.pos.x, P.pos.z) - 24) / 8, 0, 1) : 0;
@@ -252,8 +252,8 @@
   A.weather = function (c, vort) {
     if (!A.ctx || !A.rain) return;
     const n = now();
-    A.rain.g.gain.setTargetAtTime((c.rain * 0.085 + c.storm * 0.035) * (1 - env.indoor * 0.6), n, 0.6);
-    A.rumble.g.gain.setTargetAtTime(Math.min(1, vort) * 0.3, n, 0.6);
+    A.rain.g.gain.setTargetAtTime((c.rain * 0.085 + c.storm * 0.035 + G.Tempesta.k * 0.05) * (1 - env.indoor * 0.6), n, 0.6);
+    A.rumble.g.gain.setTargetAtTime(Math.min(1, vort + G.Tempesta.k * 0.22) * 0.3, n, 0.6);
   };
   A.falls = function (k) { if (A.fallsL) A.fallsL.g.gain.setTargetAtTime(k * 0.18, now(), 0.4); };
   A.thunder = function (dist) {

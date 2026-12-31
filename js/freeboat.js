@@ -192,6 +192,7 @@
       const gy = G.heightAt(b.x, b.z) + 0.3; b.y += (gy - b.y - f.minY) * Math.min(1, dt * 0.4); b.root.position.set(b.x, b.y, b.z); return;
     }
     const steps = dt > 0.03 ? 2 : 1, h = dt / steps;
+    const tk = G.Tempesta ? G.Tempesta.k : 0, tem = tk > 0.02, cheta = !driving && tem; // nella tempesta le barche lasciate ferme ballano ma non affondano né si ribaltano; chi è al timone sbanda molto e imbarca acqua, ma può farcela
     for (let it = 0; it < steps; it++) {
       _e.set(b.pitch, b.yaw, b.roll, 'YXZ'); _q.setFromEuler(_e); _m.compose(_p.set(b.x, b.y, b.z), _q, _tw.set(1, 1, 1));
       const flood = b.flood || 0, Mt = f.M + flood;
@@ -213,10 +214,10 @@
       }
       // vento sulla vela: spinge di lato in alto → sbandamento
       let sailTq = 0;
-      if (f.sail && !b.flip) {
+      if (f.sail && !b.flip && !cheta) {
         const wd = G.Climate ? G.Climate.windDirAt(b.x, b.z) : G.Boats.wind.dir, ws = G.Boats.wind.str;
         const rel = Math.sin(wd - b.yaw); // >0: vento da sinistra
-        const side = f.sail * ws * ws * 14 * rel * (driving || b.sailsUp ? 1 : 0.15);
+        const side = f.sail * ws * ws * 14 * (1 - tk * 0.6) * rel * (driving || b.sailsUp ? 1 : 0.15);
         sailTq = -side * Math.max(0.5, f.sailH - gl.y); // il vento da sinistra la fa pendere a destra (kgf·m)
       }
       // momenti sugli assi della barca: rollio attorno alla prua (sin yaw, cos yaw), beccheggio attorno alla destra (cos yaw, −sin yaw)
@@ -235,8 +236,9 @@
       b.vy = ((b.vy || 0) + ay * h) * Math.exp(-h * (1.5 + 3 * wk));
       b.y += b.vy * h;
       // acqua imbarcata: entra dai bordi sotto l'onda, esce piano (si sgottta) se la barca torna su
-      if (b.flip) { /* capovolta: l'acqua dentro non conta più */ } else if (wetTops > 0) b.flood = flood + wetTops * 350 * h; else if (flood > 0) b.flood = Math.max(0, flood - 45 * h); // l'equipaggio sgotta
+      if (b.flip) { /* capovolta: l'acqua dentro non conta più */ } else if (wetTops > 0 && !cheta) b.flood = flood + wetTops * 350 * (1 - tk * 0.85) * h; else if (flood > 0) b.flood = Math.max(0, flood - 45 * h); // l'equipaggio sgotta
     }
+    if (tem && !b.flip) { const m = cheta ? 0.55 : 0.95; if (Math.abs(b.roll) > m) { b.roll = Math.sign(b.roll) * m; b.vroll = 0; } }
     // ribaltata?
     if (!b.flip && Math.abs(b.roll) > 1.35) { b.flip = Math.sign(b.roll); FB.onCapsize(b); }
     if (b.flip) { b.roll += (b.flip * Math.PI * 0.94 - b.roll) * Math.min(1, dt * 1.2); b.vroll = 0; }

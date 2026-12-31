@@ -24,25 +24,30 @@
     G.WIND.level = Math.max(0, Math.min(10, Math.round(lv)));
   };
   // avvicina gradualmente il mare al livello scelto (niente onde che saltano di colpo)
+  let _shT = 0, _off = 1;
   G.updateWind = function (dt) {
     const eff = G.Climate ? G.Climate.windLevel() : G.WIND.level;
     // tra i ghiacci il mare è quasi piatto
     const cold = G.coldAt && G.Player ? G.coldAt(G.Player.pos.x, G.Player.pos.z) : 0;
-    const target = G.windAmp(eff) * (1 - cold * 0.8);
+    const tk = G.Tempesta ? G.Tempesta.k : 0, target0 = G.windAmp(eff) * (1 - cold * 0.8) * (1 - tk * 0.15);
+    // vicino a riva il mare grosso si smorza: le onde alte sono al largo (mai sotto il livello scelto per il mondo)
+    if ((_shT -= dt) <= 0 && G.Player && G.heightAt) { _shT = 0.6; const p = G.Player.pos; let m = -40; for (let i = 0; i < 9; i++) { const r = i ? 55 : 0, h = G.heightAt(p.x + Math.cos(i * 0.785) * r, p.z + Math.sin(i * 0.785) * r); if (h > m) m = h; } _off = G.smooth(-3, -12, m); }
+    const lim = Math.max(1.05, G.windAmp(G.WIND.level)), near = Math.min(target0, lim), target = near + (target0 - near) * _off;
     G.waveAmp += (target - G.waveAmp) * Math.min(1, dt * 0.35);
     const lv = eff / 10;
     { const wd = G.Boats ? G.Boats.wind.dir : 0, want = Math.atan2(Math.cos(wd), Math.sin(wd)) - W0; // verso: (sin wd, cos wd) in x,z
       if (G._waveAng === null) G._waveAng = want; else G._waveAng += (G.angleDiff ? G.angleDiff(G._waveAng, want) : 0) * Math.min(1, dt * 0.05);
       G.waveRot[0] = Math.cos(G._waveAng); G.waveRot[1] = Math.sin(G._waveAng); }
-    G.shared.uWind.value += (0.08 + lv * 1.9 - G.shared.uWind.value) * Math.min(1, dt * 0.5);
+    G.shared.uWind.value += (0.08 + lv * 1.9 + tk * (0.25 + G.Tempesta.gust * 0.5) - G.shared.uWind.value) * Math.min(1, dt * 0.5);
   };
   G.waveDisp = function (x, z, t, out) {
     let px = 0, py = 0, pz = 0;
+    const hs = Math.min(1, 1.12 / Math.max(G.waveAmp, 0.01)); // oltre una certa altezza le creste si richiuderebbero su se stesse
     const c = G.waveRot[0], s = G.waveRot[1], lx = c * x + s * z, lz = -s * x + c * z;
     for (const w of G.WAVES) {
       const f = w.k * (w.dx * lx + w.dz * lz) - w.c * w.k * t * G.WAVE_TS;
       const A = w.a * G.waveAmp, cf = Math.cos(f);
-      px += w.q * A * w.dx * cf; pz += w.q * A * w.dz * cf; py += A * Math.sin(f);
+      px += w.q * hs * A * w.dx * cf; pz += w.q * hs * A * w.dz * cf; py += A * Math.sin(f);
     }
     out[0] = c * px - s * pz; out[1] = py; out[2] = s * px + c * pz; return out;
   };
@@ -57,12 +62,12 @@
 
   /* ---------------- GLSL condiviso ---------------- */
   const GLSL_WAVES = () => {
-    let s = 'uniform float uWaveAmp; uniform vec2 uWaveRot;\nvec3 gerstner(vec2 p0, float t, out vec3 nrm){ vec2 p = vec2(uWaveRot.x*p0.x + uWaveRot.y*p0.y, -uWaveRot.y*p0.x + uWaveRot.x*p0.y); vec3 d=vec3(0.); vec3 n=vec3(0.,1.,0.); float f; float A;\n';
+    let s = 'uniform float uWaveAmp; uniform vec2 uWaveRot;\nvec3 gerstner(vec2 p0, float t, out vec3 nrm){ vec2 p = vec2(uWaveRot.x*p0.x + uWaveRot.y*p0.y, -uWaveRot.y*p0.x + uWaveRot.x*p0.y); vec3 d=vec3(0.); vec3 n=vec3(0.,1.,0.); float f; float A; float hs = min(1.0, 1.12 / max(uWaveAmp, 0.01));\n';
     for (const w of G.WAVES) {
       const v = (x) => x.toFixed(5);
       s += `f=${v(w.k)}*dot(vec2(${v(w.dx)},${v(w.dz)}),p)-${v(w.c * w.k * G.WAVE_TS)}*t; A=${v(w.a)}*uWaveAmp;
-      d.x+=${v(w.q)}*A*${v(w.dx)}*cos(f); d.z+=${v(w.q)}*A*${v(w.dz)}*cos(f); d.y+=A*sin(f);
-      n.x-=${v(w.dx)}*${v(w.k)}*A*cos(f); n.z-=${v(w.dz)}*${v(w.k)}*A*cos(f); n.y-=${v(w.q)}*${v(w.k)}*A*sin(f);\n`;
+      d.x+=hs*${v(w.q)}*A*${v(w.dx)}*cos(f); d.z+=hs*${v(w.q)}*A*${v(w.dz)}*cos(f); d.y+=A*sin(f);
+      n.x-=${v(w.dx)}*${v(w.k)}*A*cos(f); n.z-=${v(w.dz)}*${v(w.k)}*A*cos(f); n.y-=hs*${v(w.q)}*${v(w.k)}*A*sin(f);\n`;
     }
     s += 'd.xz = vec2(uWaveRot.x*d.x - uWaveRot.y*d.z, uWaveRot.y*d.x + uWaveRot.x*d.z); n.xz = vec2(uWaveRot.x*n.x - uWaveRot.y*n.z, uWaveRot.y*n.x + uWaveRot.x*n.z); nrm=normalize(n); return d; }\n';
     return s;
@@ -345,10 +350,10 @@
     const mat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false,
       uniforms: { uSun: { value: new THREE.Vector3(0, 1, 0) }, uMoon: { value: new THREE.Vector3(0, -1, 0) }, uZen: { value: new THREE.Color() }, uHor: { value: new THREE.Color() },
-        uGlow: { value: new THREE.Color() }, uSunCol: { value: new THREE.Color() }, uNight: { value: 0 }, uTime: G.shared.uTime, uCloud: { value: 0.45 }, uMoonPh: { value: 0.5 }, uDark: { value: 0 }, uMoonCol: { value: new THREE.Color(0.85, 0.9, 1.0) } },
+        uGlow: { value: new THREE.Color() }, uSunCol: { value: new THREE.Color() }, uNight: { value: 0 }, uTime: G.shared.uTime, uCloud: { value: 0.45 }, uMoonPh: { value: 0.5 }, uDark: { value: 0 }, uTem: { value: 0 }, uFl: { value: new THREE.Vector4(0, 1, 0, 0) }, uMoonCol: { value: new THREE.Color(0.85, 0.9, 1.0) } },
       vertexShader: `varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position = p.xyww; }`,
       fragmentShader: `
-        varying vec3 vDir; uniform vec3 uSun, uMoon, uZen, uHor, uGlow, uSunCol; uniform float uNight, uTime, uCloud, uMoonPh, uDark; uniform vec3 uMoonCol;
+        varying vec3 vDir; uniform vec3 uSun, uMoon, uZen, uHor, uGlow, uSunCol; uniform float uNight, uTime, uCloud, uMoonPh, uDark, uTem; uniform vec4 uFl; uniform vec3 uMoonCol;
         float h21(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
         float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x), mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x), f.y); }
         float fbm(vec2 p){ float s=0., a=0.5; for(int i=0;i<5;i++){ s+=vn(p)*a; p=p*2.07+vec2(1.7,9.2); a*=0.5; } return s; }
@@ -408,6 +413,12 @@
             vec3 cd = mix(uHor * 0.5 + vec3(0.008, 0.0, 0.025), uMoonCol * 0.2 + uZen * 1.3 + vec3(0.02, 0.0, 0.04), edge);
             cd += uMoonCol * pow(smd, 6.0) * 0.5 * (1.0 - cov * 0.5);
             col = mix(cn, mix(col, cd, cov * smoothstep(0.0, 0.18, d.y) * 0.9), uDark);
+            // tempesta: strati bassi e scuri che corrono; i lampi li accendono da dentro
+            if (uTem > 0.01 || uFl.w > 0.01) {
+              vec2 tp = d.xz / (d.y + 0.16) * 1.1 + vec2(uTime * 0.035, uTime * 0.014); float a = fbm(tp * 1.3), b = fbm(tp * 2.9 + a * 1.6 + 5.0), m = a * 0.65 + b * 0.35;
+              vec3 ct = mix(uHor * 0.62 + uZen * 0.22, uZen * 0.26, smoothstep(0.26, 0.60, m)); col = mix(col, mix(uHor, ct, smoothstep(0.0, 0.16, d.y)), uTem * 0.96);
+              float fl = uFl.w * (pow(max(dot(d, uFl.xyz), 0.0), 7.0) * 1.5 + 0.10); col += vec3(0.62, 0.70, 1.0) * fl * (0.35 + 1.3 * smoothstep(0.62, 0.28, m)) * max(uTem, uCloud * uCloud * 0.7);
+            }
           } else {
             col = mix(uHor, uHor*0.5, clamp(-d.y*3.0, 0.0, 1.0));
           }
@@ -476,7 +487,7 @@
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setIndex(idx);
     const mat = new THREE.ShaderMaterial({
-      side: THREE.DoubleSide, depthTest: false, depthWrite: false, transparent: false,
+      side: THREE.DoubleSide, depthTest: true, depthWrite: true, transparent: false,
       uniforms: {
         tScene: { value: null }, tDepth: { value: null }, tNormal: { value: null }, uRes: { value: new THREE.Vector2() },
         uNear: { value: 0.1 }, uFar: { value: 2000 }, uTime: G.shared.uTime, uWaveAmp: { value: G.waveAmp }, uWaveRot: { value: new THREE.Vector2(1, 0) }, uWindLv: { value: 0.4 }, uCam: { value: new THREE.Vector3() },
@@ -577,7 +588,9 @@
             float shore = (1.0 - smoothstep(0.0, 0.9 + wl * 0.8, vth)) * smoothstep(0.0, 0.06, vth) * notBoat;
             float lace = smoothstep(0.5, 0.85, fn + sin(vth*9.0 - uTime*1.7)*0.18);
             float bands = smoothstep(0.6, 0.95, sin(vth*6.0 - uTime*2.2 + fn*3.0)*0.5+0.5) * (1.0 - smoothstep(0.0, 2.2, vth)) * notBoat;
-            float crest = smoothstep(0.55, 1.0, vH / (0.9*uWaveAmp+0.01) + fn*0.25) * smoothstep(0.25, 0.7, wl);
+            float crest = smoothstep(0.55 + 0.17 * smoothstep(0.75, 1.0, wl), 1.05, vH / (0.9*uWaveAmp+0.01) + fn*0.25) * smoothstep(0.25, 0.7, wl) * notBoat;
+            // da vicino la schiuma delle creste è un merletto di bolle, non una macchia
+            if (crest > 0.01 && dist < 140.0) { vec2 fq = vec2(dot(vWPos.xz, wdir) * 0.38, dot(vWPos.xz, vec2(-wdir.y, wdir.x))) + vec2(fn, -fn) * 0.5; float fb = vn(fq * 5.3 + uTime * 0.35) * 0.5 + vn(fq * 12.7 - uTime * 0.5) * 0.32 + vn(fq * 29.0) * 0.18; crest *= mix(smoothstep(0.36, 0.06, abs(fb - 0.5) * 2.0 + 0.34 * (1.0 - crest)), 1.0, smoothstep(50.0, 140.0, dist)); }
             // strisce di schiuma allungate nel verso del vento quando soffia forte
             vec2 wp = vec2(dot(vWPos.xz, wdir), dot(vWPos.xz, vec2(-wdir.y, wdir.x)));
             float streak = smoothstep(0.62, 0.9, vn(vec2(wp.x * 0.05 - uTime * 0.2, wp.y * 0.6)) * vn(vec2(wp.x * 0.13, wp.y * 1.7))) * smoothstep(0.5, 0.9, wl) * (1.0 - clamp(dist / 300.0, 0.0, 1.0));
@@ -622,11 +635,11 @@
         uSunCol: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uZen: { value: new THREE.Color() }, uFogDen: { value: 0.002 },
         uUnder: { value: 0 }, tVol: G.Luce.U.tVol, tBloom: G.Luce.U.tBloom, uVolK: G.Luce.U.uVolK, uBloomK: G.Luce.U.uBloomK, uTime: G.shared.uTime, uGod: { value: 1 }, uExposure: { value: 1 }, uAmb: { value: new THREE.Color() }, uRes: { value: new THREE.Vector2() },
         uDamage: { value: 0 }, uSleep: { value: 0 }, uAO: { value: 1 },
-        uMist: { value: 0 }, uMistH: { value: 4 }, uGodK: { value: 0.3 }, uCamDepth: { value: 0 }, uHeat: { value: 0 }, uDark: { value: 0 }, uShader: { value: 0 }, uSeaY: { value: 0 }, tMS: G.Ombre.U.tMS, uMS: G.Ombre.U.uMS,
+        uMist: { value: 0 }, uTem: { value: 0 }, uMistH: { value: 4 }, uGodK: { value: 0.3 }, uCamDepth: { value: 0 }, uHeat: { value: 0 }, uDark: { value: 0 }, uShader: { value: 0 }, uSeaY: { value: 0 }, tMS: G.Ombre.U.tMS, uMS: G.Ombre.U.uMS,
       },
       vertexShader: QUAD_VS,
       fragmentShader: `
-        uniform sampler2D tColor, tScene, tDepth, tVol, tBloom; uniform float uVolK, uBloomK; uniform mat4 uInvProj, uCamWorld; uniform float uNear, uFar, uSunVis, uFogDen, uUnder, uTime, uGod, uExposure, uDamage, uSleep, uAO, uMist, uMistH, uGodK, uCamDepth, uHeat, uDark, uShader, uSeaY;
+        uniform sampler2D tColor, tScene, tDepth, tVol, tBloom; uniform float uTem, uVolK, uBloomK; uniform mat4 uInvProj, uCamWorld; uniform float uNear, uFar, uSunVis, uFogDen, uUnder, uTime, uGod, uExposure, uDamage, uSleep, uAO, uMist, uMistH, uGodK, uCamDepth, uHeat, uDark, uShader, uSeaY;
         uniform vec2 uSunScreen, uRes; uniform vec3 uSunDir, uSunCol, uHor, uZen, uAmb; varying vec2 vUv;
         ${G.Ombre.GLSL}
         float lin(float d){ float z = d*2.0-1.0; return 2.0*uNear*uFar/(uFar+uNear - z*(uFar-uNear)); }
@@ -662,12 +675,15 @@
             col *= mix(1.0, ao, 1.0 - smoothstep(40.0, 90.0, zv));
           }
           // foschia bassa nelle valli (mattino, pioggia, foreste pluviali): nebbia che dipende dalla quota
+          float mist = 0.0; vec3 mc = uHor;
           if (uMist > 0.001 && uUnder < 0.5) {
             vec3 cp = uCamWorld[3].xyz; float L = isSolid > 0.5 ? min(dist, 700.0) : (ray.y < -0.002 ? min(max(cp.y - uSeaY, 0.3) / -ray.y, 700.0) : 700.0);
+            // tempesta: le creste superano l'orizzonte, quindi la distanza del mare non può più venire dal piano dell'acqua
+            if (uTem > 0.01 && c.a < 0.2) L = mix(L, min(max(cp.y - uSeaY, 0.3) / max(-ray.y, 0.04), 160.0), uTem);
             float H = 9.0, a = exp(-(cp.y - uMistH) / H);
             float ry = ray.y; float integ = abs(ry) < 0.002 ? L * a : H / ry * (a - exp(-(cp.y + ry * L - uMistH) / H));
-            float mist = 1.0 - exp(-max(integ, 0.0) * uMist * 0.0032);
-            vec3 mc = mix(uHor * 1.05 + uAmb * 0.3, uSunCol * 0.55 + uHor * 0.6, pow(max(dot(ray, uSunDir), 0.0), 8.0));
+            mist = 1.0 - exp(-max(integ, 0.0) * uMist * 0.0032);
+            mc = mix(uHor * 1.05 + uAmb * 0.3, uSunCol * 0.55 + uHor * 0.6, pow(max(dot(ray, uSunDir), 0.0), 8.0));
             col = mix(col, mc, clamp(mist, 0.0, 0.6));
           }
           if (uUnder < 0.5) {
@@ -682,7 +698,7 @@
                 float fd2 = dist * uFogDen * 1.45; fog = max(fog, (1.0 - exp(-fd2 * 1.25)) * 0.82) * mix(1.0, 0.6, clamp(ray.y*2.0, 0.0, 1.0));
                 fc = mix(uHor * 1.04, uZen, clamp(ray.y*1.5+0.05, 0.0, 1.0)*0.25) + uSunCol*0.32*mGl*pow(max(dot(ray, uSunDir),0.0), 4.0);
               }
-              col = mix(col, fc, fog);
+              col = mix(col, mix(fc, mc, clamp(mist, 0.0, 0.6) * uTem), fog);
             }
           } else {
             float dd = (c.a < 0.1) ? 6.0 : (c.a < 0.5 ? 60.0 : dist);

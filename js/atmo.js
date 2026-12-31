@@ -59,6 +59,7 @@
     const on = !!((G.settings.shaders || (G.settings.fx !== false && !G.lowQ())) && G.started);
     if (!on) { if (pts) pts.visible = false; return; }
     if (!pts) init();
+    if (G.Tempesta && G.Tempesta.k > 0.2 && !P.under) { pts.visible = false; return; } // niente pulviscolo sospeso nel vento della tempesta
     pts.visible = true;
     const u = mat.uniforms, cam = P.cam || G.camera;
     u.uCam.value.copy(cam ? cam.getWorldPosition(u.uCam.value) : P.pos);

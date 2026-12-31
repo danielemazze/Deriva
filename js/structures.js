@@ -1366,7 +1366,7 @@
     return s;
   }
   S.updateNPCs = function (dt, P) {
-    const night = G.sky.night > 0.65;
+    const night = G.sky.night > 0.65 || G.Tempesta.k > 0.3; // di notte e con la tempesta stanno in casa
     for (const n of S.npcs) {
       let speed = 0, state = 'idle';
       const d = n.def;

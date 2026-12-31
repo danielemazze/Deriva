@@ -38,9 +38,9 @@
   Cmd.setWeather = function (k) {
     k = norm(k).replace('siccita', 'siccita');
     if (k === 'auto' || k === 'variabile') { G.Climate.state.lock = false; G.Climate.state.t = 30; return 'Il meteo torna a cambiare da solo'; }
-    const map = { sole: 'sereno', bello: 'sereno', nuvole: 'nuvoloso', pioggia: 'pioggia', neve: 'pioggia', temporale: 'temporale', tempesta: 'temporale', caldo: 'caldo', siccita: 'siccita' };
+    const map = { sole: 'sereno', bello: 'sereno', nuvole: 'nuvoloso', pioggia: 'pioggia', neve: 'pioggia', temporale: 'temporale', tempesta: 'tempesta', burrasca: 'tempesta', caldo: 'caldo', siccita: 'siccita' };
     const kind = G.Climate.KINDS[k] ? k : map[k];
-    if (!kind) return 'Meteo: sereno, nuvoloso, pioggia, temporale, caldo, siccita oppure auto';
+    if (!kind) return 'Meteo: sereno, nuvoloso, pioggia, temporale, tempesta, caldo, siccita oppure auto';
     G.Climate.setWeather(kind, true, true); G.saveSoon();
     return `Meteo: ${G.Climate.KINDS[kind].n} (fisso; /meteo auto per farlo cambiare)` + (k === 'neve' ? ' · la neve cade nei biomi freddi' : '');
   };
@@ -226,7 +226,7 @@
   Cmd.GRAMMAR = {
     aiuto: { d: 'elenco dei comandi' },
     ora: { d: 'orario', sig: ['ora'], a: [() => L([['alba', '06:00'], ['mattina', '08:30'], ['mezzogiorno', '12:00'], ['pomeriggio', '15:30'], ['tramonto', '18:36'], ['sera', '20:30'], ['notte', '23:00'], ['mezzanotte', '00:00'], ['6', ''], ['12', ''], ['18', '']])] },
-    meteo: { d: 'cambia il tempo', sig: ['tipo'], a: [() => L([['sereno', 'sole'], ['nuvoloso', 'nuvole'], ['pioggia', 'pioggia (neve al freddo)'], ['temporale', 'tuoni e fulmini'], ['caldo', 'caldo torrido'], ['siccita', 'siccità'], ['auto', 'torna a cambiare da solo']])] },
+    meteo: { d: 'cambia il tempo', sig: ['tipo'], a: [() => L([['sereno', 'sole'], ['nuvoloso', 'nuvole'], ['pioggia', 'pioggia (neve al freddo)'], ['temporale', 'tuoni e fulmini'], ['tempesta', 'burrasca vera'], ['caldo', 'caldo torrido'], ['siccita', 'siccità'], ['auto', 'torna a cambiare da solo']])] },
     vento: { d: 'forza e direzione del vento', sig: ['0–10', 'direzione'], a: [() => nums(0, 10, 'forza'), () => L([['N', 'nord'], ['NE', ''], ['E', 'est'], ['SE', ''], ['S', 'sud'], ['SO', ''], ['O', 'ovest'], ['NO', '']])] },
     luna: { d: 'fase lunare', sig: ['fase'], a: [() => [['piena', 'luna piena'], ['nuova', 'luna nuova']].concat(G.Climate.PHASES.map((n, i) => [String(i), n]))] },
     bioma: { d: 'vai al bioma più vicino', sig: ['bioma'], a: [BIOMES] },
@@ -293,7 +293,7 @@
   /* ---------------- CONSOLE ---------------- */
   const HELP = [
     ['/ora 18 · /ora alba · /ora notte', 'orario'],
-    ['/meteo pioggia · temporale · caldo · siccita · sereno · auto', 'meteo'],
+    ['/meteo pioggia · temporale · tempesta · caldo · siccita · sereno · auto', 'meteo'],
     ['/vento 7 NE', 'forza 0–10 e direzione da cui soffia'],
     ['/luna piena · /luna 2', 'fase lunare'],
     ['/bioma deserto · foresta · pluviale · giungla · montagna · pianura · neve · vulcano', 'vai al bioma più vicino'],

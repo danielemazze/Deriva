@@ -1,22 +1,22 @@
 {
- "v": "1.26",
- "name": "Ultra leggera",
+ "v": "1.27",
+ "name": "Tempesta",
  "exe": "1.21.1",
- "date": "27 dicembre 2026",
- "sum": "La grafica Ultra pesa molto meno, quasi senza differenze a vedersi, e il gioco scatta molto meno mentre si esplora.",
+ "date": "31 dicembre 2026",
+ "sum": "Ogni tanto arriva una vera tempesta: la quiete, il vento, i fulmini, il mare grosso. E quando passa, le spiagge hanno qualcosa di nuovo.",
  "items": [
-  "In Ultra ogni immagine usa circa la metà dei triangoli: sassi, tronchi, erba e colline lontane sono più semplici dove l’occhio non se ne accorge.",
-  "L’immagine si disegna con meno pixel e poi si ricostruisce alla risoluzione dello schermo (FSR). I bordi sono più puliti: i puntini sull’erba sono spariti.",
-  "Le ombre costano molto meno: la mappa si aggiorna a fotogrammi alterni e le chiome proiettano metà delle foglie.",
-  "Isole, grotte e gallerie si costruiscono a piccoli pezzi: molti meno scatti quando si esplora o si scava.",
-  "La grafica adattiva reagisce prima e abbassa la risoluzione a piccoli passi; ombre, raggi e distanza calano solo se serve.",
-  "Corrette le felci che a volte diventavano nere.",
-  "Chi usa una qualità pronta riceve da solo i valori nuovi. La «Risoluzione di disegno» si cambia dalle impostazioni."
+  "Circa ogni mezz’ora di gioco arriva una tempesta: il vento cala di colpo, il cielo si chiude e un avviso ti dice di cercare un riparo.",
+  "Fulmini ramificati, lampi dentro le nuvole e tuoni. A volte una saetta cade vicino, ma non colpisce mai il giocatore.",
+  "Pioggia fitta e obliqua, foglie, sabbia e schiuma che volano; nelle terre fredde diventa una bufera di neve.",
+  "In mare aperto le onde sono molto più alte, con creste di schiuma; vicino a riva il mare si smorza. Le barche lasciate ferme non affondano.",
+  "Controvento si cammina più piano, e gli abitanti si riparano in casa.",
+  "Quando la tempesta passa, il mare lascia corde, assi e altro sulle spiagge.",
+  "Nuova opzione «Lampi forti» per attenuare i lampi. Per provarla subito: /meteo tempesta."
  ],
- "hero": "foto/hero_1.26.jpg",
+ "hero": "foto/hero_1.27.jpg",
  "foto": [
-  "foto/savana_126.jpg",
-  "foto/lago_126.jpg",
-  "foto/prato_126.jpg"
+  "foto/barca_127.jpg",
+  "foto/costa_127.jpg",
+  "foto/fulmine_127.jpg"
  ]
 }

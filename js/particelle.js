@@ -29,6 +29,7 @@
             vec3 V = normalize(vW - cameraPosition); c *= uAmb * 1.25 + uSunCol * vSh * (0.28 + 0.55 * pow(max(dot(V, uSun), 0.0), 4.0));
           } else if (vX.y < 1.5) { a = smoothstep(1.0, 0.3, r) * smoothstep(0.0, 0.05, sz - vZ); vec3 V = normalize(vW - cameraPosition); c *= uAmb * 1.3 + uSunCol * vSh * (0.40 + 2.4 * pow(max(dot(V, uSun), 0.0), 6.0)); }
           else if (vX.y < 2.5) { a = smoothstep(1.0, 0.0, r); a *= a; gl_FragColor = vec4(c * a * vC.a, 0.0); return; } // scintilla: solo luce
+          else if (vX.y > 3.5) { vec2 q = vQ * vec2(1.0, 2.1 + sin(vX.w * 40.0) * 0.7); a = smoothstep(1.0, 0.8, length(q)); c *= uAmb * 1.5 + uSunCol * vSh * 0.6 + 0.02; } // foglia
           else { // soffione: raggiera di peli
             float an = atan(vQ.y, vQ.x); a = (smoothstep(0.16, 0.05, r) + smoothstep(0.62, 1.0, abs(sin(an * 5.5))) * smoothstep(1.0, 0.7, r) * step(-0.25, vQ.y)) * 0.9; c *= uAmb * 1.3 + uSunCol * vSh * 0.45; }
           a = clamp(a, 0.0, 1.0) * vC.a; float fd = vZ * uFog; c = mix(uHor, c, exp(-fd * fd));
@@ -36,7 +37,7 @@
     });
     mesh = new THREE.Mesh(g, mat); mesh.frustumCulled = false; PT.scene.add(mesh);
   }
-  // tipo: 0 sbuffo, 1 goccia, 2 scintilla, 3 soffione
+  // tipo: 0 sbuffo, 1 goccia, 2 scintilla, 3 soffione, 4 foglia
   PT.add = function (o) { if (PT.list.length >= N) PT.list.splice(0, 40); o.t = 0; o.rot = o.rot === undefined ? Math.random() * 6.28 : o.rot; o.sd = Math.random(); o.va = (Math.random() - 0.5) * (o.spin || 0.5); PT.list.push(o); };
   const R = (a, b) => a + Math.random() * (b - a);
   PT.smoke = function (x, y, z, dx, dy, dz, n, c, big) { for (let i = 0; i < n; i++) { const v = R(1.5, 7); PT.add({ k: 0, x, y, z, vx: dx * v + R(-0.7, 0.7), vy: dy * v + R(-0.2, 0.9), vz: dz * v + R(-0.7, 0.7), life: R(1.6, 3.2), s0: 0.25, s1: R(1.3, 2.6) * (big || 1), c: c || [0.82, 0.81, 0.79], a: 0.62, drag: 2.2, g: -0.25, w: 0.5 }); } };
@@ -75,7 +76,7 @@
       if (p.wob) { p.vx += Math.sin(p.t * 5 + p.sd * 40) * p.wob * dt; p.vz += Math.cos(p.t * 4.3 + p.sd * 31) * p.wob * dt; }
       p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.rot += p.va * dt; p.d = (p.x - cam.x) ** 2 + (p.y - cam.y) ** 2 + (p.z - cam.z) ** 2; }
     L.sort((a, b) => b.d - a.d);
-    for (let i = 0; i < L.length; i++) { const p = L[i], u = p.t / p.life, s = p.s0 + (p.s1 - p.s0) * (p.k ? u : Math.sqrt(u)); let a = p.a * (p.k === 0 ? Math.min(1, u * 7) * (1 - u) * (1 - u * 0.3) : p.k === 3 ? Math.min(1, u * 6, (1 - u) * 6) : 1 - u * u);
+    for (let i = 0; i < L.length; i++) { const p = L[i], u = p.t / p.life, s = p.s0 + (p.s1 - p.s0) * (p.k ? u : Math.sqrt(u)); let a = p.a * (p.k === 0 ? Math.min(1, u * 7) * (1 - u) * (1 - u * 0.3) : p.k >= 3 ? Math.min(1, u * 6, (1 - u) * 6) : 1 - u * u);
       let rot = p.rot, st = 1; if (p.st) { st = 1 + Math.min(4, Math.abs(p.vy) * 0.9); rot = 0; }
       aP.setXYZW(i, p.x, p.y, p.z, s); aC.setXYZW(i, p.c[0], p.c[1], p.c[2], a); aX.setXYZW(i, rot, p.k, st, p.sd); }
     mesh.geometry.instanceCount = L.length; aP.needsUpdate = aC.needsUpdate = aX.needsUpdate = true;
