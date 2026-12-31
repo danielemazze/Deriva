@@ -35,6 +35,15 @@ montagne con la neve. Il nome del bioma è accanto all'orologio.
 Nota: i biomi cambiano la forma del mondo, quindi un mondo creato con la
 versione precedente avrà isole diverse da come le ricordavi.
 
+NOVITÀ DELLA 1.28.1 «Foglie e schegge»
+- Col vento dagli alberi si staccano foglie secche: scendono a zig zag,
+  le raffiche le portano via, si posano a terra e spariscono.
+- Ascia e piccone fanno saltare schegge vere: trucioli e corteccia dal
+  legno, frammenti, polvere e scintille dalla pietra.
+- Sfocatura di movimento (motion blur) quando giri la visuale o dai un
+  colpo. Si spegne da Impostazioni, Grafica, e si può regolare la forza.
+  Non c'è nei preset Patata, Minima e Bassa.
+
 NOVITÀ DELLA 1.28 «Campi»
 - Si coltiva. Con la zappa (tasto destro sul prato) prepari la terra, poi
   pianti i semi, che crescono piano piano: circa un giorno di gioco o due.

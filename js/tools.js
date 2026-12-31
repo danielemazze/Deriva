@@ -301,7 +301,7 @@
       b.rotation.set(1.0, 0.35, 0.2); b.position.set(-0.05, 0.08, -0.04);
       g.add(b);
     } else if (id === 'ciotola') {
-      const pts = []; for (let i = 0; i <= 12; i++) { const t = i / 12; pts.push(new THREE.Vector2(0.02 + Math.sin(t * Math.PI / 2) * 0.07, t * 0.05)); }
+      const pts = []; pts.push(new THREE.Vector2(0.0001, 0)); for (let i = 0; i <= 12; i++) { const t = i / 12; pts.push(new THREE.Vector2(0.02 + Math.sin(t * Math.PI / 2) * 0.07, t * 0.05)); }
       const bowl = new THREE.Mesh(new THREE.LatheGeometry(pts, 28), new THREE.MeshStandardMaterial({ map: M.wood.map, normalMap: M.wood.normalMap, roughness: 0.6, side: THREE.DoubleSide, color: 0xc8a882 }));
       bowl.position.set(-0.03, 0.06, -0.04); g.add(bowl);
     } else if (id === 'arco') {

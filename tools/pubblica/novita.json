@@ -1,22 +1,19 @@
 {
- "v": "1.28",
- "name": "Campi",
+ "v": "1.28.1",
+ "name": "Foglie e schegge",
  "exe": "1.21.1",
  "date": "31 dicembre 2026",
- "sum": "Zappa, semi e raccolti: ora si coltiva. E tutti gli utensili sono rifatti da capo.",
+ "sum": "Foglie secche nel vento, schegge a ogni colpo e sfocatura di movimento.",
  "items": [
-  "Con la zappa prepari la terra del prato, poi pianti i semi: le piante crescono piano piano, in un giorno o due di gioco.",
-  "La terra ha bisogno d’acqua: un fiume o un laghetto entro cinque metri, la pioggia o una ciotola d’acqua potabile.",
-  "Sei colture, ognuna con cinque stadi di crescita: grano, mais, carote, patate, pomodori e zucche.",
-  "Semi nell’erba alta, dai mercanti dei borghi agricoli e dai raccolti. Le ossa di gallina fanno da concime.",
-  "Cibi nuovi: pane dal grano, zuppa dell’orto, pannocchie arrosto e patate al cartoccio.",
-  "Ascia, piccone, zappa, pala, coltelli, spade e lancia rifatti: ferro forgiato, selce scheggiata, legno e legature vere, anche nelle icone.",
-  "I borghi agricoli hanno campi coltivati veri."
+  "Col vento dagli alberi si staccano foglie secche: scendono a zig zag o girando su se stesse, le raffiche le portano via, si posano a terra e spariscono. Più vento c’è, più ne cadono.",
+  "L’ascia fa saltare trucioli, corteccia e segatura dal lato colpito del tronco.",
+  "Il piccone stacca frammenti del colore della roccia o del minerale, con polvere; quello di ferro fa anche scintille.",
+  "All’ultimo colpo la roccia va in pezzi e l’albero perde una manciata di schegge.",
+  "Sfocatura di movimento (motion blur) quando giri la visuale o dai un colpo: si spegne e si regola da Impostazioni, Grafica. Nei preset più leggeri non c’è."
  ],
- "hero": "foto/hero_1.28.jpg",
+ "hero": "foto/hero_1.28.1.jpg",
  "foto": [
-  "foto/utensili_128.jpg",
-  "foto/campo_128.jpg",
-  "foto/villaggio_128.jpg"
+  "foto/schegge_1281.jpg",
+  "foto/mosso_1281.jpg"
  ]
 }
