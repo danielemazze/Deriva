@@ -35,6 +35,14 @@ montagne con la neve. Il nome del bioma è accanto all'orologio.
 Nota: i biomi cambiano la forma del mondo, quindi un mondo creato con la
 versione precedente avrà isole diverse da come le ricordavi.
 
+NOVITÀ DELLA 1.27.1 «Vento che cambia»
+- Il vento non si sceglie più quando si crea il mondo: durante la partita
+  sale e scende da solo, e le onde lo seguono. Un avviso ti dice quando
+  cambia di parecchio.
+- Col vento si muovono solo onde, prato e pioggia. Alberi, cespugli, case,
+  mulini, stoffe, vele e bandiere stanno fermi.
+- Per fissarlo: /vento 7 NE. Per farlo tornare variabile: /vento auto.
+
 NOVITÀ DELLA 1.27 «Tempesta»
 - Ogni tanto (circa ogni mezz'ora di gioco) arriva una tempesta: il vento
   cala di colpo, il cielo si chiude, poi vento forte, pioggia fitta e mare

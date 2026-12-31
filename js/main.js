@@ -211,7 +211,7 @@
   G.creative = () => G.mode === 'creativa' || !!(G.Player && G.Player.pcreative); // anche creativa data a un solo giocatore (menu Giocatori)
   G.serializeAll = () => ({
     v: 3, name: G.worldName, mode: G.mode, seed: G.seed, time: G.time, player: G.Player.serialize(), builds: G.Build.serialize(), boats: G.Boats.serialize(),
-    removed: [...G.state.removed], killed: [...(G.state.killed || [])], wind: G.Boats.wind.dir, lv: G.WIND.level, chests: G.state.chests, enemies: !G.enemiesOff, ops: G.state.ops || [], vg: G.voiceGlobal ? 1 : 0, ki: G.keepInv ? 1 : 0,
+    removed: [...G.state.removed], killed: [...(G.state.killed || [])], wind: G.Boats.wind.dir, lv: +G.WIND.level.toFixed(2), chests: G.state.chests, enemies: !G.enemiesOff, ops: G.state.ops || [], vg: G.voiceGlobal ? 1 : 0, ki: G.keepInv ? 1 : 0,
     weather: G.Climate ? G.Climate.serialize() : null, digs: G.Dig ? G.Dig.serialize() : [], pets: G.Pets ? G.Pets.serialize() : [],
   });
   G.save = function () {
@@ -330,7 +330,8 @@
     G.enemiesOff = save ? save.enemies === false : opts.enemies === false;
     resetWorld(seed);
     G.setMode(save ? save.mode : opts.mode, true);
-    G.setWind(save ? (save.lv !== undefined ? save.lv : 4) : (opts.lv !== undefined ? opts.lv : 4)); G.waveAmp = G.windAmp(G.WIND.level);
+    G.setWind(save ? (save.lv !== undefined ? save.lv : 4) : (opts.lv !== undefined ? opts.lv : 2 + Math.random() * 3)); // poi il vento cambia da solo durante la partita
+    G.waveAmp = G.windAmp(G.WIND.level);
     G.Player.fly = false;
     if (save) {
       G.state.removed = new Set(save.removed || []);
@@ -578,7 +579,7 @@
     }
     G.shared.uCamPos.value.copy(camera.position);
     G.shared.uGrassDist.value = 30 + G.settings.view * 9;
-    { const c = G.shared.uCSh.value, wd = G.Boats ? G.Boats.wind.dir : 0, cl = su.uCloud.value, v = dt * (0.010 + 0.012 * G.shared.uWind.value); c.x = (c.x - Math.sin(wd) * v) % 1000; c.y = (c.y - Math.cos(wd) * v) % 1000; c.z = G.lowQ() ? 0 : 0.58 * S.day * G.smooth(0.05, 0.3, cl) * (1 - G.smooth(0.75, 1, cl)); c.w = 0.66 - cl * 0.3; }
+    { const c = G.shared.uCSh.value, wd = G.Boats ? G.Boats.wind.dir : 0, cl = su.uCloud.value, v = dt * 0.02; c.x = (c.x - Math.sin(wd) * v) % 1000; c.y = (c.y - Math.cos(wd) * v) % 1000; c.z = G.lowQ() ? 0 : 0.58 * S.day * G.smooth(0.05, 0.3, cl) * (1 - G.smooth(0.75, 1, cl)); c.w = 0.66 - cl * 0.3; }
     // ombre che seguono la camera, agganciate ai texel
     const ld = S.lightDir || S.sun;
     const half = sun.shadow.camera.right, texel = (half * 2) / Math.max(512, G.settings.shadows || 1024);

@@ -591,7 +591,8 @@
     bk.add('logs', CYL(0.09, 0.07, 7, fx, fy, fz, 7), [0.8, 0.75, 0.7], false);
     const flag = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 1.4, 8, 1), new THREE.MeshStandardMaterial({ map: jollyRoger(), side: THREE.DoubleSide, roughness: 0.9 }));
     flag.position.set(fx + 1.15, fy + 6.2, fz); flag.castShadow = true;
-    bk.extra = [flag]; bk.flag = flag;
+    { const p = flag.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) + 1.1; p.setZ(i, Math.sin(x * 2.2) * 0.07 * x); } flag.geometry.computeVertexNormals(); } // piega fissa: il vento non la muove
+    bk.extra = [flag];
     gen.push({ t: 'falo', id: `g:${k.id}:falo`, x: k.x - 1.5, y: G.heightAt(k.x - 1.5, k.z - 1), z: k.z - 1, rot: 0 });
     gen.push({ t: 'forziere', id: `c:${k.id}:0`, x: k.x + 2.5, y: G.heightAt(k.x + 2.5, k.z - 2.5), z: k.z - 2.5, rot: 0.7, tier: 3 });
     // palizzata
@@ -1225,8 +1226,6 @@
           G.UI.toast('Una trappola! Le punte escono dal pavimento', 'warn');
         }
       }
-      for (const h of a.spin) h.rotation.z += dt * (0.3 + G.WIND.level * 0.12);
-      if (a.flag) { const p = a.flag.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) + 1.1; p.setZ(i, Math.sin(t * 3 + x * 2.2) * 0.12 * x * (0.3 + G.WIND.level * 0.1)); } p.needsUpdate = true; }
       if (a.beamAt) {
         if (!a.beam) { const g = new THREE.ConeGeometry(4, 60, 16, 1, true); g.translate(0, -30, 0); g.rotateZ(Math.PI / 2); a.beam = new THREE.Mesh(g, S.mats().beam); a.beam.position.copy(a.beamAt); a.beam.renderOrder = 6; a.group.add(a.beam); a.beam2 = a.beam.clone(); a.beam2.rotation.y = Math.PI; a.group.add(a.beam2); }
         a.beam.visible = a.beam2.visible = night > 0.3;

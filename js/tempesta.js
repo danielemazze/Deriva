@@ -63,20 +63,17 @@
     return 1 + T.k * (0.7 + T.gust * 0.5) * (c < 0 ? c * 0.3 : c * 0.1);
   };
 
-  /* ---------------- COSE CHE VOLANO ---------------- */
+  /* ---------------- PIOGGIA E SCHIUMA NEL VENTO ---------------- */
   const acc = {}, every = (k, r, dt) => { acc[k] = Math.min(12, (acc[k] || 0) + r * dt); const n = acc[k] | 0; acc[k] -= n; return n; };
-  const LEAF = [[0.20, 0.30, 0.08], [0.34, 0.36, 0.10], [0.38, 0.24, 0.10], [0.14, 0.22, 0.07]];
   function debris(dt, P) {
     if (G.settings.fx === false || !G.Part || P.underground || P.under) return;
     const c = G.camera.position, wd = G.Climate.windDirAt(c.x, c.z), sx = Math.sin(wd), cz = Math.cos(wd), k = T.k * (0.55 + T.gust * 0.6), hi = G.hiQ() ? 1 : G.lowQ() ? 0.35 : 0.6, near = G.Climate._roofed ? 9 : 3;
     const put = (r0, r1, w) => { const u = R(r0, r1), s = R(-w, w); return [c.x - sx * u + cz * s, c.z - cz * u - sx * s]; };
-    const h0 = G.heightAt(c.x, c.z), cold = G.Climate.cur.snow > G.Climate.cur.rain, bi = G.biomeAt(c.x, c.z), sand = !cold && (bi === G.BIOME.DESERTO || (h0 > 0.4 && h0 < 2.2));
-    if (h0 > 0.4 && !cold) for (let i = every('fo', (bi === G.BIOME.DESERTO ? 5 : 55) * k * hi, dt); i > 0; i--) { const [x, z] = put(near, 24, 15), g = G.World.groundAt(x, z); if (g < 0.6) continue; const v = R(9, 16);
-      G.Part.add({ k: 4, x, y: g + R(0.2, 5), z, vx: sx * v + R(-2, 2), vy: R(-0.6, 2.4), vz: cz * v + R(-2, 2), life: R(1.4, 2.8), s0: R(0.035, 0.085), s1: 0.05, c: LEAF[Math.random() * 4 | 0], a: 1, drag: 0.05, g: 0.9, wob: 9, spin: 26 }); }
-    // veli di pioggia, sabbia o neve che corrono col vento
-    const col = cold ? [0.92, 0.95, 1] : sand ? [0.80, 0.66, 0.44] : [1.0, 0.95, 0.88];
-    for (let i = every('ve', (sand || cold ? 16 : 11) * k * hi, dt); i > 0; i--) { const [x, z] = put(8, 34, 22), g = Math.max(G.SEA, G.World.groundAt(x, z)), v = R(11, 18);
-      G.Part.add({ k: 0, x, y: g + R(0.2, sand ? 1.6 : 5), z, vx: sx * v, vy: sand ? 0.3 : -0.6, vz: cz * v, life: R(1.3, 2.4), s0: 1.2, s1: R(3, 5.5), c: col, a: sand ? 0.16 : 0.10, drag: 0, g: 0 }); }
+    const cold = G.Climate.cur.snow > G.Climate.cur.rain;
+    // veli di pioggia o neve che corrono col vento
+    const col = cold ? [0.92, 0.95, 1] : [1.0, 0.95, 0.88];
+    for (let i = every('ve', (cold ? 16 : 11) * k * hi, dt); i > 0; i--) { const [x, z] = put(8, 34, 22), g = Math.max(G.SEA, G.World.groundAt(x, z)), v = R(11, 18);
+      G.Part.add({ k: 0, x, y: g + R(0.2, 5), z, vx: sx * v, vy: -0.6, vz: cz * v, life: R(1.3, 2.4), s0: 1.2, s1: R(3, 5.5), c: col, a: 0.10, drag: 0, g: 0 }); }
     // il vento strappa la schiuma dalle creste
     if (G.waveHeight) for (let i = every('sp', 80 * k * hi, dt); i > 0; i--) { const [x, z] = put(-6, 34, 26); if (Math.hypot(x - c.x, z - c.z) < 6 || G.heightAt(x, z) > -0.6) continue; const y = G.waveHeight(x, z, G.clock), v = R(7, 13); if (y < G.SEA + 0.35 * G.waveAmp) continue;
       if (Math.random() < 0.55) G.Part.add({ k: 0, x, y: y + 0.15, z, vx: sx * v, vy: R(0.6, 2.2), vz: cz * v, life: R(0.7, 1.5), s0: 0.25, s1: R(1.2, 2.4), c: [1.5, 1.3, 1.1], a: 0.24, drag: 0.3, g: 1.6 });

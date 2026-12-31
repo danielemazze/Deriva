@@ -26,7 +26,7 @@
         void main(){
           float R = ${R.toFixed(1)};
           // ogni particella vaga lenta; le coordinate si avvolgono intorno alla camera (sempre piene, mai finite)
-          vec3 drift = vec3(sin(uTime*0.13 + aSeed.x*40.0)*1.4 + uTime*0.25*uWind, sin(uTime*0.09 + aSeed.y*30.0)*0.8 + uTime*(aSeed.w-0.4)*0.05, cos(uTime*0.11 + aSeed.z*50.0)*1.4 + uTime*0.12*uWind);
+          vec3 drift = vec3(sin(uTime*0.13 + aSeed.x*40.0)*1.4 , sin(uTime*0.09 + aSeed.y*30.0)*0.8 + uTime*(aSeed.w-0.4)*0.05, cos(uTime*0.11 + aSeed.z*50.0)*1.4 );
           vec3 p = position + drift;
           p = mod(p - uCam + vec3(R, R*0.5, R), vec3(2.0*R, R, 2.0*R)) - vec3(R, R*0.5, R) + uCam;
           vec4 mv = modelViewMatrix * vec4(p, 1.0);

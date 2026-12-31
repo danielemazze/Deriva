@@ -82,14 +82,13 @@ G.PRESETS = {
   alta: { label: 'Alta', pixel: 0.85, shadows: 2048, godrays: true, view: 5, grass: 1.0, texSize: 1024, waterSeg: 280, fx: true, ao: true },
   ultra: { label: 'Ultra', pixel: 0.8, shadows: 3072, godrays: true, view: 6, grass: 1.4, texSize: 1024, waterSeg: 340, fx: true, ao: true },
 };
-G.VERSION = '1.27';
+G.VERSION = '1.27.1';
 // novità mostrate nella pagina principale (cambiano a ogni aggiornamento)
-G.NEWS = { v: '1.27', t: 'Tempesta', d: '31 dicembre 2026', items: [
-  ['tempesta', 'Ogni tanto arriva una tempesta: prima la quiete, poi vento, pioggia fitta e mare grosso'],
-  ['temporale', 'Fulmini ramificati che accendono le nuvole e colpiscono anche vicino'],
-  ['ancora', 'In mare aperto le onde sono molto più alte: meglio stare vicino alla riva'],
-  ['luce', 'Quando passa, il mare lascia corde, assi e altro sulle spiagge'],
-  ['occhio', 'Nuova opzione «Lampi forti» per attenuare i lampi'],
+G.NEWS = { v: '1.27.1', t: 'Vento che cambia', d: '31 dicembre 2026', items: [
+  ['vento', 'Il vento sale e scende da solo durante la partita, e le onde con lui'],
+  ['bussola', 'Quando crei un mondo non devi più scegliere il vento'],
+  ['fiore', 'Col vento si muovono solo onde, prato e pioggia: alberi e villaggi stanno fermi'],
+  ['tempesta', 'Dalla 1.27: ogni tanto arriva una tempesta con fulmini e mare grosso'],
 ] };
 /* versione web (anche per telefono): stesso gioco, pubblicato su GitHub Pages */
 G.WEB_URL = 'danielemazze.github.io/Deriva';

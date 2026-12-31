@@ -63,10 +63,7 @@
     });
     ivy = G.patch(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.48 }), { key: 'cascEdera' });
     wrap(ivy, (sh) => {
-      sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-        #ifdef USE_INSTANCING
-        { vec3 ip = instanceMatrix[3].xyz; float fl = sin(uTime * (2.2 + fract(ip.x * 7.3) * 2.0) + ip.y * 5.0 + ip.x * 3.0) * (0.25 + 0.5 * uWind); transformed.z += -position.y * fl * 0.32; transformed.x += position.y * fl * 0.10; }
-        #endif`);
+      sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>`);
       // la luce passa attraverso la foglia
       sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.9, 1.0, 0.3) * 0.10 * uSunInt;');
       if (!/uniform float uSunInt/.test(sh.fragmentShader)) sh.fragmentShader = 'uniform float uSunInt;\n' + sh.fragmentShader;

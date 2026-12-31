@@ -13,15 +13,17 @@
   G.waveAmp = 0.5;
   // le onde scorrono più piano della fisica pura: il mare respira con calma
   G.WAVE_TS = 0.68;
-  /* vento: livello 0 (bonaccia) … 10 (burrasca). Decide onde, schiuma, vele e vegetazione. */
+  /* vento: livello 0 (bonaccia) … 10 (burrasca). Cambia da solo durante la partita (vedi climate.js).
+     Muove solo onde, prato e pioggia; spinge le barche. Alberi, case, stoffe e bandiere stanno fermi. */
   G.WIND = { level: 4, dir: 0.6 };
   // onde più alte col vento forte (in burrasca il mare si alza davvero)
-  G.windAmp = (lv) => [0.015, 0.08, 0.17, 0.3, 0.45, 0.64, 0.88, 1.16, 1.5, 1.9, 2.35][Math.max(0, Math.min(10, Math.round(lv)))];
+  const AMP = [0.015, 0.08, 0.17, 0.3, 0.45, 0.64, 0.88, 1.16, 1.5, 1.9, 2.35];
+  G.windAmp = (lv) => { lv = Math.max(0, Math.min(10, lv)); const i = Math.min(9, lv | 0); return AMP[i] + (AMP[i + 1] - AMP[i]) * (lv - i); };
   // le onde vanno dove soffia il vento: rotazione dell'intero campo d'onda
   const W0 = Math.atan2(0.25, 1.0);
   G.waveRot = [1, 0]; G._waveAng = null;
   G.setWind = function (lv) {
-    G.WIND.level = Math.max(0, Math.min(10, Math.round(lv)));
+    G.WIND.level = Math.max(0, Math.min(10, +lv || 0));
   };
   // avvicina gradualmente il mare al livello scelto (niente onde che saltano di colpo)
   let _shT = 0, _off = 1;
@@ -30,9 +32,9 @@
     // tra i ghiacci il mare è quasi piatto
     const cold = G.coldAt && G.Player ? G.coldAt(G.Player.pos.x, G.Player.pos.z) : 0;
     const tk = G.Tempesta ? G.Tempesta.k : 0, target0 = G.windAmp(eff) * (1 - cold * 0.8) * (1 - tk * 0.15);
-    // vicino a riva il mare grosso si smorza: le onde alte sono al largo (mai sotto il livello scelto per il mondo)
+    // vicino a riva il mare grosso si smorza: le onde alte sono al largo (salvo vento fissato con /vento)
     if ((_shT -= dt) <= 0 && G.Player && G.heightAt) { _shT = 0.6; const p = G.Player.pos; let m = -40; for (let i = 0; i < 9; i++) { const r = i ? 55 : 0, h = G.heightAt(p.x + Math.cos(i * 0.785) * r, p.z + Math.sin(i * 0.785) * r); if (h > m) m = h; } _off = G.smooth(-3, -12, m); }
-    const lim = Math.max(1.05, G.windAmp(G.WIND.level)), near = Math.min(target0, lim), target = near + (target0 - near) * _off;
+    const lim = Math.max(1.05, G.Climate && G.Climate.state.wf ? G.windAmp(G.WIND.level) : 0), near = Math.min(target0, lim), target = near + (target0 - near) * _off;
     G.waveAmp += (target - G.waveAmp) * Math.min(1, dt * 0.35);
     const lv = eff / 10;
     { const wd = G.Boats ? G.Boats.wind.dir : 0, want = Math.atan2(Math.cos(wd), Math.sin(wd)) - W0; // verso: (sin wd, cos wd) in x,z
@@ -104,7 +106,9 @@
       let vs = sh.vertexShader, fs = sh.fragmentShader;
       vs = 'varying vec3 vWPos; varying vec3 vWN; uniform float uTime; uniform float uWind; uniform vec3 uCamPos; uniform float uGrassDist;\n' + vs;
       let windCode = '';
-      if (opt.wind) {
+      // col vento si muove solo il prato; le piante sott'acqua seguono una corrente leggera e costante. Tutto il resto è fermo
+      const mosso = opt.wind && (opt.fadeDist || /^(sgrass|fan|kelp)$/.test(opt.key || ''));
+      if (mosso) {
         const w = opt.wind; // {amp, freq, mode}
         windCode = `
         {
@@ -117,20 +121,13 @@
           float h = max(transformed.y, 0.0);
           float gust = 0.6 + 0.4*sin(uTime*0.35 + _wp0.x*0.02);
           float sway = (sin(uTime*${w.freq.toFixed(2)} + ph) * 0.6 + sin(uTime*${(w.freq * 2.3).toFixed(2)} + ph*1.7)*0.25) * gust * uWind;
-          ${w.mode === 'sail' ? `
-          // vele: ondeggiano lungo la loro normale (z della barca), di più dove il vento è forte
-          float _sv = sin(uTime*${w.freq.toFixed(2)} + position.x*0.75 + position.y*0.55) * 0.65 + sin(uTime*${(w.freq * 2.4).toFixed(2)} + position.x*1.9 + position.y*1.6) * 0.3;
-          transformed.z += _sv * ${w.amp.toFixed(3)} * (0.35 + min(uWind, 2.5) * 0.45);
-          transformed.x += sin(uTime*${(w.freq * 1.7).toFixed(2)} + position.y*1.1 + position.z*0.9) * ${w.amp.toFixed(3)} * 0.35 * min(uWind, 2.5);` : w.mode === 'anchor' ? `
-          // stoffe ancorate: increspano sul posto (pochi centimetri), non si spostano mai
-          float _r = position.x*2.3 + position.z*1.9 + position.y*1.3 + ph;
-          transformed += vec3(sin(uTime*${w.freq.toFixed(2)} + _r), sin(uTime*${(w.freq * 1.3).toFixed(2)} + _r*1.4)*0.5, cos(uTime*${(w.freq * 0.9).toFixed(2)} + _r*0.8)) * ${w.amp.toFixed(3)} * gust * min(uWind, 2.0);` : `
           float k = ${w.amp.toFixed(3)} * ${w.mode === 'tip' ? 'h*h' : w.mode === 'kelp' ? 'h' : 'h'};
           transformed.x += sway * k;
-          transformed.z += cos(uTime*${(w.freq * 0.8).toFixed(2)} + ph*1.3) * k * 0.6 * gust * uWind;`}
+          transformed.z += cos(uTime*${(w.freq * 0.8).toFixed(2)} + ph*1.3) * k * 0.6 * gust * uWind;
           ${w.flutter ? `transformed.y += sin(uTime*7.0 + position.x*4.0 + position.z*3.0 + ph) * ${w.flutter.toFixed(3)} * h * uWind;` : ''}
           ${opt.fadeDist ? `float _cd = distance(_wp0.xyz, uCamPos); transformed *= 1.0 - smoothstep(uGrassDist*0.75, uGrassDist, _cd);` : ''}
         }`;
+        if (!opt.fadeDist) windCode = windCode.replace(/uWind/g, '0.8');
       }
       vs = vs.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + windCode + (opt.terrain ? '\n vBio = aBio; vBio2 = aBio2;' : ''));
       if (opt.terrain) vs = 'attribute vec4 aBio; varying vec4 vBio; attribute vec4 aBio2; varying vec4 vBio2;\n' + vs;

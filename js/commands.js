@@ -30,10 +30,11 @@
     return `Ora impostata: ${String(Math.floor(h)).padStart(2, '0')}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
   };
   Cmd.setWind = function (lv, dirName) {
-    if (lv !== null && lv !== undefined) G.setWind(lv);
+    if (lv === 'auto') { G.Climate.state.wf = 0; G.Climate.state.wn = 0; G.saveSoon(); if (G.Net && G.Net.on) G.Net.timeT = 0; return 'Il vento torna a cambiare da solo'; }
+    if (lv !== null && lv !== undefined) { G.setWind(lv); G.Climate.state.wf = 1; } // fisso finché non si scrive /vento auto
     if (dirName) { const d = G.Climate.dirFromName(dirName); if (d === null) return 'Direzione non valida: usa N, NE, E, SE, S, SO, O, NO'; G.Boats.wind.dir = d; G.Climate.windTarget = d; }
     G.saveSoon(); if (G.Net && G.Net.on) G.Net.timeT = 0;
-    return `Vento ${G.WIND.level} (${G.UI.windName ? G.UI.windName(G.WIND.level).split(' · ')[1] : ''}) da ${G.Climate.dirName(G.Boats.wind.dir)}`;
+    return `Vento ${G.UI.windName(G.WIND.level)}${G.Climate.state.wf ? ' (fisso: /vento auto per farlo variare)' : ''} da ${G.Climate.dirName(G.Boats.wind.dir)}`;
   };
   Cmd.setWeather = function (k) {
     k = norm(k).replace('siccita', 'siccita');
@@ -227,7 +228,7 @@
     aiuto: { d: 'elenco dei comandi' },
     ora: { d: 'orario', sig: ['ora'], a: [() => L([['alba', '06:00'], ['mattina', '08:30'], ['mezzogiorno', '12:00'], ['pomeriggio', '15:30'], ['tramonto', '18:36'], ['sera', '20:30'], ['notte', '23:00'], ['mezzanotte', '00:00'], ['6', ''], ['12', ''], ['18', '']])] },
     meteo: { d: 'cambia il tempo', sig: ['tipo'], a: [() => L([['sereno', 'sole'], ['nuvoloso', 'nuvole'], ['pioggia', 'pioggia (neve al freddo)'], ['temporale', 'tuoni e fulmini'], ['tempesta', 'burrasca vera'], ['caldo', 'caldo torrido'], ['siccita', 'siccità'], ['auto', 'torna a cambiare da solo']])] },
-    vento: { d: 'forza e direzione del vento', sig: ['0–10', 'direzione'], a: [() => nums(0, 10, 'forza'), () => L([['N', 'nord'], ['NE', ''], ['E', 'est'], ['SE', ''], ['S', 'sud'], ['SO', ''], ['O', 'ovest'], ['NO', '']])] },
+    vento: { d: 'forza e direzione del vento', sig: ['0–10 o auto', 'direzione'], a: [() => L([['auto', 'cambia da solo']]).concat(nums(0, 10, 'forza')), () => L([['N', 'nord'], ['NE', ''], ['E', 'est'], ['SE', ''], ['S', 'sud'], ['SO', ''], ['O', 'ovest'], ['NO', '']])] },
     luna: { d: 'fase lunare', sig: ['fase'], a: [() => [['piena', 'luna piena'], ['nuova', 'luna nuova']].concat(G.Climate.PHASES.map((n, i) => [String(i), n]))] },
     bioma: { d: 'vai al bioma più vicino', sig: ['bioma'], a: [BIOMES] },
     villaggio: { d: 'vai al villaggio più vicino (ripeti per il prossimo)', sig: ['stile'] },
@@ -295,6 +296,7 @@
     ['/ora 18 · /ora alba · /ora notte', 'orario'],
     ['/meteo pioggia · temporale · tempesta · caldo · siccita · sereno · auto', 'meteo'],
     ['/vento 7 NE', 'forza 0–10 e direzione da cui soffia'],
+    ['/vento auto', 'il vento torna a cambiare da solo'],
     ['/luna piena · /luna 2', 'fase lunare'],
     ['/bioma deserto · foresta · pluviale · giungla · montagna · pianura · neve · vulcano', 'vai al bioma più vicino'],
     ['/villaggio [stile] · /villaggi', 'vai al villaggio più vicino · elenco sulla mappa'],
@@ -328,7 +330,7 @@
         break;
       }
       case 'meteo': r = Cmd.setWeather(rest); break;
-      case 'vento': { const lv = parts.find((x) => /^\d+$/.test(x)), d = parts.find((x) => /^[a-z]{1,2}$/i.test(x)); r = lv === undefined && !d ? 'Uso: /vento 0–10 [N, NE, E, SE, S, SO, O, NO]' : Cmd.setWind(lv !== undefined ? +lv : null, d); break; }
+      case 'vento': { const lv = parts.find((x) => /^\d+$/.test(x)), d = parts.find((x) => /^[a-z]{1,2}$/i.test(x)); r = /^(auto|variabile)$/i.test(parts[0] || '') || parts.some((x) => /^(auto|variabile)$/i.test(x)) ? Cmd.setWind('auto') : lv === undefined && !d ? 'Uso: /vento 0–10 [N, NE, E, SE, S, SO, O, NO] oppure /vento auto' : Cmd.setWind(lv !== undefined ? +lv : null, d); break; }
       case 'luna': r = Cmd.setMoon(rest); break;
       case 'bioma': r = rest ? Cmd.goBiome(rest) : 'Uso: /bioma deserto (o foresta, pluviale, giungla, montagna, pianura, neve, vulcano)'; break;
       case 'villaggio': r = Cmd.goVillage(rest); break;
@@ -394,10 +396,10 @@
         <input type="range" min="0" max="23.75" step="0.25" value="${hh.toFixed(2)}" data-toolr="ora" ${allowed ? '' : 'disabled'}><small class="cmdh">/ora 18 · /ora tramonto</small></section>
       <section><h4>Meteo <span class="tval">${G.ico(Cl.KINDS[Cl.state.kind].icon)} ${Cl.KINDS[Cl.state.kind].n}${Cl.state.lock ? ' · fisso' : ' · variabile'}</span></h4>
         <div class="tbtns">${Object.entries(Cl.KINDS).map(([k, v]) => btn('meteo:' + k, G.ico(v.icon) + ' ' + v.n, Cl.state.kind === k)).join('')}${btn('meteo:auto', G.ico('giro') + ' Variabile', !Cl.state.lock)}</div><small class="cmdh">/meteo temporale</small></section>
-      <section><h4>Vento <span class="tval">${G.WIND.level} · da ${Cl.dirName(G.Boats.wind.dir)}${Cl.cur.wind ? ` · col meteo ${Math.round(Cl.windLevel())}` : ''}</span></h4>
-        <input type="range" min="0" max="10" step="1" value="${G.WIND.level}" data-toolr="vento" ${allowed ? '' : 'disabled'}>
+      <section><h4>Vento <span class="tval">${Math.round(Cl.windLevel())} · da ${Cl.dirName(G.Boats.wind.dir)}${Cl.state.wf ? ' · fisso' : ' · variabile'}</span></h4>
+        <input type="range" min="0" max="10" step="1" value="${Math.round(G.WIND.level)}" data-toolr="vento" ${allowed ? '' : 'disabled'}>
         <div class="tbtns rose">${Cl.DIR_N.map((d) => btn('dir:' + d, d, Cl.dirName(G.Boats.wind.dir) === d)).join('')}</div>
-        <div class="tbtns">${btn('gorgo', G.ico('gorgo') + ' Gorgo qui davanti')}</div><small class="cmdh">/vento 6 NE · /gorgo</small></section>
+        <div class="tbtns">${btn('vento:auto', G.ico('giro') + ' Variabile', !Cl.state.wf)}${btn('gorgo', G.ico('gorgo') + ' Gorgo qui davanti')}</div><small class="cmdh">/vento 6 NE · /vento auto · /gorgo</small></section>
       <section><h4>Luna <span class="tval">${G.ico(Cl.PHASE_ICON[Cl.moonIndex()])} ${Cl.moonName()}</span></h4>
         <div class="tbtns moon">${Cl.PHASES.map((n, i) => btn('luna:' + i, G.ico(Cl.PHASE_ICON[i]), Cl.moonIndex() === i, `title="${n}"`)).join('')}</div><small class="cmdh">/luna piena</small></section>`;
     const others = G.Net && G.Net.on ? [...G.Net.remotes.values()] : [];
@@ -459,12 +461,13 @@
     // operatore (non chi ospita): i comandi del mondo passano da chi ospita
     if (G.Net && G.Net.on && !G.Net.isHost) {
       const hm = (h) => `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
-      const line = k === 'ora' ? '/ora ' + hm(TIMES[v]) : k === 'meteo' ? '/meteo ' + v : k === 'dir' ? `/vento ${G.WIND.level} ${v}` : k === 'luna' ? '/luna ' + v : k === 'mode' ? '/modalita ' + v : k === 'nemici' ? '/nemici ' + v : null;
+      const line = k === 'ora' ? '/ora ' + hm(TIMES[v]) : k === 'meteo' ? '/meteo ' + v : k === 'dir' ? '/vento ' + v : k === 'vento' ? '/vento auto' : k === 'luna' ? '/luna ' + v : k === 'mode' ? '/modalita ' + v : k === 'nemici' ? '/nemici ' + v : null;
       if (line) { Cmd.run(line); return true; }
     }
     if (k === 'ora') r = Cmd.setHour(TIMES[v]);
     else if (k === 'meteo') r = Cmd.setWeather(v);
     else if (k === 'dir') r = Cmd.setWind(null, v);
+    else if (k === 'vento') r = Cmd.setWind('auto');
     else if (k === 'luna') r = Cmd.setMoon(v);
     else if (k === 'gorgo') { Cmd.run('/gorgo'); r = null; }
     else if (k === 'bioma') { r = Cmd.goBiome(v); G.UI.close(); }

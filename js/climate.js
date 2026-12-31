@@ -28,8 +28,8 @@
     pioggia: { n: 'Pioggia', icon: 'pioggia', cloud: 0.95, rain: 0.75, storm: 0, heat: 0, dry: 0, wind: 2, dur: [200, 420] },
     temporale: { n: 'Temporale', icon: 'temporale', cloud: 1, rain: 1, storm: 1, heat: 0, dry: 0, wind: 4, dur: [160, 320] },
     tempesta: { n: 'Tempesta', icon: 'tempesta', cloud: 1, rain: 1, storm: 1, heat: 0, dry: 0, wind: 7, dur: [270, 390] },
-    caldo: { n: 'Caldo torrido', icon: 'caldo', cloud: 0.08, rain: 0, storm: 0, heat: 1, dry: 0.3, wind: -2, dur: [300, 600] },
-    siccita: { n: 'Siccità', icon: 'siccita', cloud: 0.04, rain: 0, storm: 0, heat: 0.7, dry: 1, wind: -3, dur: [480, 900] },
+    caldo: { n: 'Caldo torrido', icon: 'caldo', cloud: 0.08, rain: 0, storm: 0, heat: 1, dry: 0.3, wind: -1, dur: [300, 600] },
+    siccita: { n: 'Siccità', icon: 'siccita', cloud: 0.04, rain: 0, storm: 0, heat: 0.7, dry: 1, wind: -1.5, dur: [480, 900] },
   };
   const NEXT = {
     sereno: [['nuvoloso', 0.38], ['caldo', 0.22], ['sereno', 0.25], ['siccita', 0.15]],
@@ -49,9 +49,9 @@
     const K = C.KINDS[C.state.kind];
     Object.assign(C.cur, { cloud: K.cloud, rain: K.rain, snow: 0, storm: K.storm, heat: K.heat, dry: K.dry, wind: K.wind });
     if (C.state.kind === 'tempesta') { C.localAt(0, 0, C.cur); C.cur.snow = 0; }
-    C.vort.clear(); C.flash = 0; G.Tempesta.reset();
+    detto = null; C.vort.clear(); C.flash = 0; G.Tempesta.reset();
   };
-  C.serialize = () => ({ kind: C.state.kind, t: Math.round(C.state.t), lock: C.state.lock || false, e: Math.round(C.state.e || 0), tm: Math.round(C.state.tm || 0), dir: +G.Boats.wind.dir.toFixed(3), moon: +G.moonOffset.toFixed(3) });
+  C.serialize = () => ({ kind: C.state.kind, t: Math.round(C.state.t), lock: C.state.lock || false, e: Math.round(C.state.e || 0), tm: Math.round(C.state.tm || 0), wt: C.state.wt === undefined ? undefined : +C.state.wt.toFixed(1), wn: Math.round(C.state.wn || 0), wf: C.state.wf ? 1 : 0, dir: +G.Boats.wind.dir.toFixed(3), moon: +G.moonOffset.toFixed(3) });
   C.load = function (w) { if (!w) { C.reset(); return; } C.reset(w); if (w.dir !== undefined) G.Boats.wind.dir = w.dir; G.moonOffset = w.moon || 0; };
   C.setWeather = function (kind, lock, quiet) {
     if (!C.KINDS[kind]) return false;
@@ -91,7 +91,21 @@
     const n = G.nA ? G.nA(x * 0.0014 + 11, z * 0.0014 - 7) * 0.9 + G.nB(x * 0.004 - 3, z * 0.004 + 5) * 0.25 : 0;
     return G.Boats.wind.dir + n * 1.25;
   };
-  // forza effettiva: quella scelta per il mondo, più o meno quella del meteo
+  // forza effettiva: quella di base, più o meno quella del meteo
+  // la forza di base sale e scende da sola: ogni minuto o due sceglie un nuovo valore e ci arriva piano (circa 20 s per grado)
+  C.pickWind = function () { const r = Math.random(), R = (a, b) => a + Math.random() * (b - a); return r < 0.12 ? R(1.2, 2) : r < 0.60 ? R(2, 4.5) : r < 0.86 ? R(4.5, 6.5) : R(6.5, 8.5); };
+  C.windStep = function (dt) {
+    const s = C.state; if (s.wf) return; // fissato con /vento
+    if (s.wt === undefined || (s.wn = (s.wn || 0) - dt) <= 0) { s.wt = C.pickWind(); s.wn = 70 + Math.random() * 140; }
+    const d = s.wt - G.WIND.level; G.setWind(G.WIND.level + Math.sign(d) * Math.min(Math.abs(d), dt * 0.05));
+  };
+  // avviso quando il vento è cambiato parecchio (uguale per chi ospita e per chi entra)
+  let detto = null;
+  function windMsg() {
+    const L = C.windLevel(); if (detto === null || C.state.kind === 'tempesta' || G.Tempesta.k > 0.05) { detto = L; return; }
+    if (Math.abs(L - detto) < 3) return;
+    G.UI.toast((L > detto ? 'Il vento si è alzato: ' : 'Il vento è calato: ') + G.UI.windName(L).split(' · ')[1].toLowerCase()); detto = L;
+  }
   C.windLevel = () => Math.max(0, Math.min(10, G.WIND.level + C.cur.wind));
   C.DIR_N = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
   // direzione da cui soffia il vento, come nome cardinale
@@ -256,6 +270,7 @@
     }
     // vento: la direzione generale gira piano, e di più a ogni cambio di tempo
     if (host) {
+      if (playing) C.windStep(dt);
       if (C.windTarget === undefined) C.windTarget = G.Boats.wind.dir;
       if (Math.random() < dt * 0.004) C.windTarget += (Math.random() - 0.5) * 1.2;
       G.Boats.wind.dir += G.angleDiff(G.Boats.wind.dir, C.windTarget) * Math.min(1, dt * 0.03);
@@ -266,7 +281,7 @@
     for (const key of ['cloud', 'rain', 'snow', 'storm', 'heat', 'dry', 'wind']) C.cur[key] += (_l[key] - C.cur[key]) * k;
     G.shared.uWet.value += ((C.cur.rain > 0.2 ? 1 : 0) - G.shared.uWet.value) * Math.min(1, dt * (C.cur.rain > 0.2 ? 0.05 : 0.008));
     G.shared.uDry.value += (C.cur.dry - G.shared.uDry.value) * Math.min(1, dt * 0.01);
-    if (playing) { updateVortices(dt, P); updateBody(dt, P); }
+    if (playing) { windMsg(); updateVortices(dt, P); updateBody(dt, P); }
     // fulmini
     C.flash = Math.max(0, C.flash - dt * 4);
     G.Tempesta.update(dt, P, playing);

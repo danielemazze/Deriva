@@ -237,7 +237,7 @@
     L.push(`<b>XYZ</b> ${r1(p.pos.x)} / ${r1(p.pos.y)} / ${r1(p.pos.z)}`);
     L.push(`<b>Chunk</b> ${cx}, ${cz} · terreno ${r1(gh)} m · mare ${r1(G.waveHeight ? G.waveHeight(p.pos.x, p.pos.z, G.clock) : 0)} m`);
     L.push(`<b>Direzione</b> ${dir[Math.round(hd / 45) % 8]} (${Math.round(hd)}°) · inclinazione ${Math.round(p.pitch * 180 / Math.PI)}°`);
-    L.push(`<b>Vento</b> forza ${G.WIND.level}${Cl ? ' (ora ' + r1(Cl.windLevel()) + ')' : ''} · da ${dir[Math.round(((wdir + 180) % 360) / 45) % 8]} (${Math.round(wdir)}°) · onde ${r1(G.waveAmp || 0)}`);
+    L.push(`<b>Vento</b> forza ${r1(G.WIND.level)}${Cl ? ' (ora ' + r1(Cl.windLevel()) + ')' : ''} · da ${dir[Math.round(((wdir + 180) % 360) / 45) % 8]} (${Math.round(wdir)}°) · onde ${r1(G.waveAmp || 0)}`);
     if (Cl) L.push(`<b>Meteo</b> ${Cl.KINDS[Cl.state.kind].n} · nuvole ${Math.round(Cl.cur.cloud * 100)}% · pioggia ${Math.round(Cl.cur.rain * 100)}% · temperatura ${Math.round(Cl.felt !== undefined ? Cl.felt : 15)}°C`);
     if (p.boat) L.push(`<b>Barca</b> ${p.boat.T.n} · ${r1(Math.abs(p.boat.speed) * 1.944)} nodi · scafo ${G.Sea ? Math.round(G.Sea.hullOf(p.boat) / G.Sea.hullMax(p.boat) * 100) : 100}%`);
     L.push(`<b>Vita</b> ${Math.round(p.health)} · fame ${Math.round(p.hunger)} · sete ${Math.round(p.thirst)}${p.under ? ' · ossigeno ' + Math.round(p.oxygen) : ''}`);
@@ -907,13 +907,12 @@
       const w = G.Worlds.meta(UI.delId) || {};
       h += `<div class="mscreen"><h2>Eliminare “${esc(w.name || 'mondo')}”?</h2><p class="note">Case, barche e inventario di questo mondo andranno persi per sempre. Se vuoi tenerne una copia, esportalo prima.</p><div class="mbtns"><button class="mbtn danger" data-m="delok">Sì, elimina</button><button class="mbtn" data-m="worlds">Annulla</button></div></div>`;
     } else if (UI.menu === 'newWorld') {
-      const nw = UI.nw || (UI.nw = { mode: 'sopravvivenza', lv: 4, en: true });
+      const nw = UI.nw || (UI.nw = { mode: 'sopravvivenza', en: true });
       h += `<div class="mscreen"><h2>Nuovo mondo</h2>
         <div class="field"><label for="nw-name">Nome del mondo</label><input id="nw-name" maxlength="32" placeholder="Arcipelago ${worlds.length + 1}" value="${esc(nw.name || '')}" autocomplete="off"></div>
         <div class="field"><label for="nw-seed">Seme <small>(vuoto = casuale; lo stesso seme crea lo stesso mondo)</small></label><input id="nw-seed" maxlength="24" placeholder="casuale" value="${esc(nw.seed || '')}" autocomplete="off"></div>
         <div class="field"><label>Modalità</label><div class="seg">${['sopravvivenza', 'creativa'].map((m) => `<button data-nwmode="${m}" class="${nw.mode === m ? 'on' : ''}">${G.Worlds.MODE_N[m]}<small>${m === 'creativa' ? 'tutti gli oggetti, niente fame né danni, volo' : 'raccogli, costruisci, sopravvivi'}</small></button>`).join('')}</div></div>
         <div class="field"><label>Nemici</label><div class="seg">${[[true, 'Pirati e predatori', 'covi da espugnare, lupi, squali…'], [false, 'Mondo tranquillo', 'nessun nemico']].map(([v, l, d]) => `<button data-nwen="${v ? 1 : 0}" class="${nw.en === v ? 'on' : ''}">${l}<small>${d}</small></button>`).join('')}</div></div>
-        <div class="opt"><label for="nw-lv">Vento</label><output id="nw-lv-o">${windName(nw.lv)}</output><input type="range" id="nw-lv" min="0" max="10" step="1" value="${nw.lv}"></div>
         <div class="mbtns"><button class="mbtn primary" data-m="create">Crea e salpa</button><button class="mbtn" data-m="${has ? 'worlds' : 'main'}">Indietro</button></div></div>`;
     } else if (UI.menu === 'confirmNew') {
       h += `<div class="mscreen"><h2>Nuovo mondo?</h2><p class="note">Il mondo salvato verrà sostituito da un nuovo arcipelago. Case, barche e inventario andranno persi.</p><div class="mbtns"><button class="mbtn primary" data-m="newok">Sì, salpa verso un nuovo mondo</button><button class="mbtn" data-m="main">Annulla</button></div></div>`;
@@ -997,12 +996,11 @@
     const first = side.querySelector('.mbtn.primary, .mbtn'); if (first && UI.menu !== 'mp') first.focus({ preventScroll: true });
   };
   const WIND_N = ['Bonaccia', 'Bava di vento', 'Brezza leggera', 'Brezza tesa', 'Vento moderato', 'Vento teso', 'Vento fresco', 'Vento forte', 'Burrasca moderata', 'Burrasca', 'Tempesta'];
-  function windName(lv) { return `${lv} · ${WIND_N[lv]}`; }
+  function windName(lv) { lv = Math.max(0, Math.min(10, Math.round(lv))); return `${lv} · ${WIND_N[lv]}`; }
   UI.windName = windName;
   function worldSettingsHTML() {
     const client = G.Net && G.Net.on && !G.Net.isHost;
     return `<h3 class="sub3">Questo mondo</h3>
-      <div class="opt"><label for="o-wind">Vento<small>${client ? 'lo decide chi ospita' : '0 = mare calmo · 10 = tempesta'}</small></label><output id="o-wind-o">${windName(G.WIND.level)}</output><input type="range" id="o-wind" min="0" max="10" step="1" value="${G.WIND.level}" ${client ? 'disabled' : ''}></div>
       <div class="opt"><label>Modalità${client ? '<small>la decide chi ospita</small>' : ''}</label><div class="seg small">${['sopravvivenza', 'creativa'].map((m) => `<button data-setmode="${m}" class="${G.mode === m ? 'on' : ''}" ${client ? 'disabled' : ''}>${G.Worlds.MODE_N[m]}</button>`).join('')}</div></div>
       <div class="opt"><label>Nemici${client ? '<small>li decide chi ospita</small>' : ''}</label><div class="seg small">${[[1, 'Sì'], [0, 'No']].map(([v, l]) => `<button data-seten="${v}" class="${!G.enemiesOff === !!v ? 'on' : ''}" ${client ? 'disabled' : ''}>${l}</button>`).join('')}</div></div>
       <div class="opt"><label>Chat vocale${client ? '<small>la decide chi ospita</small>' : '<small>in vicinanza: si sentono solo i giocatori vicini · ovunque: tutti, sempre allo stesso volume</small>'}</label><div class="seg small">${[[0, 'In vicinanza'], [1, 'Ovunque']].map(([v, l]) => `<button data-m="vg" data-v="${v}" class="${(G.voiceGlobal ? 1 : 0) === v ? 'on' : ''}" ${client ? 'disabled' : ''}>${l}</button>`).join('')}</div></div>
@@ -1129,7 +1127,7 @@
     const m = b.dataset.m;
     if (m === 'continue') G.startGame(false);
     else if (m === 'play') G.startGame(false, false, { id: b.dataset.w });
-    else if (m === 'create') { readNW(); const nw = UI.nw; UI.nw = null; G.startGame(true, false, { name: nw.name, seed: nw.seed, mode: nw.mode, lv: nw.lv, enemies: nw.en !== false }); }
+    else if (m === 'create') { readNW(); const nw = UI.nw; UI.nw = null; G.startGame(true, false, { name: nw.name, seed: nw.seed, mode: nw.mode, enemies: nw.en !== false }); }
     else if (m === 'export' || m === 'exportCur') {
       if (m === 'exportCur') G.save();
       G.Worlds.exportWorld(m === 'export' ? b.dataset.w : G.worldId).then((r) => {
@@ -1168,13 +1166,11 @@
     else { if (m === 'mp') UI.mpMsg = ''; UI.showMenu(m); }
   }
   function readNW() {
-    const nw = UI.nw || (UI.nw = { mode: 'sopravvivenza', lv: 4, en: true });
-    if ($('nw-name')) nw.name = $('nw-name').value; if ($('nw-seed')) nw.seed = $('nw-seed').value; if ($('nw-lv')) nw.lv = +$('nw-lv').value;
+    const nw = UI.nw || (UI.nw = { mode: 'sopravvivenza', en: true });
+    if ($('nw-name')) nw.name = $('nw-name').value; if ($('nw-seed')) nw.seed = $('nw-seed').value;
   }
   function onMenuInput(e) {
     const t = e.target;
-    if (t.id === 'nw-lv') { $('nw-lv-o').textContent = windName(+t.value); if (UI.nw) UI.nw.lv = +t.value; return; }
-    if (t.id === 'o-wind') { G.setWind(+t.value); $('o-wind-o').textContent = windName(G.WIND.level); G.saveSoon(); if (G.Net && G.Net.on) G.Net.timeT = 0; return; }
     if (!t.id || !t.id.startsWith('o-')) return;
     const S = G.settings; const v = t.type === 'checkbox' ? t.checked : parseFloat(t.value);
     if (t.id === 'o-vvol' || t.id === 'o-vrange' || t.id === 'o-vsens') {

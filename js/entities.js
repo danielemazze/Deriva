@@ -555,7 +555,7 @@
       }
     }
     i = 0; const la = FX.leafMesh.instanceMatrix.array, lc = FX.leafMesh.instanceColor.array;
-    const wind = G.shared.uWind.value;
+    const wind = 0; // le foglie cadono dritte: il vento non le sposta
     for (let k = FX.leaves.length - 1; k >= 0; k--) {
       const l = FX.leaves[k];
       l.life -= dt; if (l.life <= 0) { FX.leaves.splice(k, 1); continue; }

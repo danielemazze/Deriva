@@ -174,7 +174,7 @@
     for (const v of G.volcanoes(px, pz, 1500)) { const id = v.x.toFixed(0) + ',' + v.z.toFixed(0); nv.add(id); if (!F.volc.has(id)) F.volc.set(id, { v, grp: buildVolcano(v) }); }
     for (const [id, o] of F.volc) if (!nv.has(id)) { G.scene.remove(o.grp); F.volc.delete(id); }
     for (const o of F.volc.values()) {
-      const v = o.v, wd = G.Climate ? G.Climate.windDirAt(v.x, v.z) : 0, ws = G.Climate ? G.Climate.windLevel() : 3;
+      const v = o.v, wd = v.x * 0.013 + v.z * 0.017, ws = 0; // il fumo sale quasi dritto, senza seguire il vento
       for (const s of o.grp.userData.puffs) {
         s.userData.t = (s.userData.t + dt * 0.035) % 1; const k = s.userData.t;
         const rise = k * 140;

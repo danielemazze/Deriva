@@ -70,7 +70,7 @@
     const on = G.settings.fx !== false && G.started; if (!on) { PT.list.length = 0; if (mesh) mesh.geometry.instanceCount = 0; return; }
     if (!mesh) init();
     emit(dt, P);
-    const wd = G.Boats ? G.Boats.wind.dir : 0, ws = Math.min(2.2, G.shared.uWind.value) * 1.3, wx = Math.sin(wd) * ws, wz = Math.cos(wd) * ws, L = PT.list, cam = G.camera.position;
+    const wx = 0, wz = 0, L = PT.list, cam = G.camera.position;
     for (let i = L.length - 1; i >= 0; i--) { const p = L[i]; p.t += dt; if (p.t >= p.life) { L[i] = L[L.length - 1]; L.pop(); continue; }
       const k = Math.exp(-(p.drag || 0) * dt), w = (p.w || 0) * dt * 1.4; p.vx = p.vx * k + wx * w; p.vz = p.vz * k + wz * w; p.vy = p.vy * k - (p.g || 0) * dt;
       if (p.wob) { p.vx += Math.sin(p.t * 5 + p.sd * 40) * p.wob * dt; p.vz += Math.cos(p.t * 4.3 + p.sd * 31) * p.wob * dt; }
