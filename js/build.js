@@ -333,6 +333,10 @@
     if (p.t === 'barile' && !p.inv) p.inv = new Array(18).fill(null);
     if (p.t === 'falo' && !p.cook) p.cook = { in: null, out: null, prog: 0 };
     if (p.t === 'fornace' && !p.cook) p.cook = { in: null, out: null, fuel: null, prog: 0, burn: 0 };
+    if (p.t === 'campo') { // zolla zappata: la disegna campi.js
+      if (!p.cook) p.cook = { k: '', g: 0, t: G.time, w: 0 }; p.mesh = new THREE.Object3D(); p.boxes = []; p.pick = { x0: p.x - 0.5, x1: p.x + 0.5, y0: p.y - 0.1, y1: p.y + 0.14, z0: p.z - 0.5, z1: p.z + 0.5 };
+      B.pieces.push(p); if (G.Campi) G.Campi.dirty = true; return p;
+    }
     p.mesh = makeMesh(p);
     G.scene.add(p.mesh);
     p.boxes = colliders(p);
@@ -343,6 +347,7 @@
     return p;
   };
   B.remove = function (p) {
+    if (p.t === 'campo') { const i = B.pieces.indexOf(p); if (i >= 0) B.pieces.splice(i, 1); if (G.Campi) G.Campi.dirty = true; return; }
     G.scene.remove(p.mesh);
     B.pieces.splice(B.pieces.indexOf(p), 1);
     B.reindex();

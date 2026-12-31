@@ -121,12 +121,12 @@
     coloniale: [['pistola', 1, 95], ['sciabola', 1, 45], ['cannocchiale', 1, 140], ['progetto_catamarano', 1, 120], ['progetto_galeone', 1, 420], ['progetto_vascello', 1, 750], ['cannone', 1, 30], ['stoffa', 4, 5]],
     alberi: [['arco', 1, 20], ['freccia', 16, 5], ['cocco', 3, 2], ['mango', 3, 3], ['avocado', 2, 3], ['progetto_canoa', 1, 30], ['pinne', 1, 160]],
     palafitte: [['lancia', 1, 12], ['canna', 1, 6], ['pesce_cotto', 3, 3], ['progetto_canoa', 1, 30]],
-    fattoria: [['pane', 3, 3], ['melone', 1, 4], ['pera', 4, 2], ['manzo_cotto', 2, 4], ['lana', 4, 3], ['stoffa', 4, 4], ['uovo', 4, 2], ['letto', 1, 15]],
+    fattoria: [['zappa', 1, 5], ['semi_grano', 6, 2], ['semi_mais', 4, 3], ['carota', 3, 2], ['patata', 3, 2], ['semi_pomodoro', 4, 3], ['semi_zucca', 3, 3], ['pane', 3, 3], ['melone', 1, 4], ['pera', 4, 2], ['manzo_cotto', 2, 4], ['lana', 4, 3], ['stoffa', 4, 4], ['uovo', 4, 2], ['letto', 1, 15]],
     baite: [['kiwi', 4, 2], ['limone', 4, 2], ['arco', 1, 22], ['ascia', 1, 6], ['montone_cotto', 2, 4], ['progetto_catamarano', 1, 120]],
     pietra: [['piccone', 1, 6], ['lancia', 1, 12], ['munizioni', 6, 8], ['bussola_oro', 1, 180]],
     oste: [['pesce_cotto', 2, 3], ['manzo_cotto', 2, 5], ['funghi_cotti', 2, 3], ['ciotola_acqua', 1, 2], ['pollo_cotto', 2, 4]],
   };
-  const SELL = { pelle: 4, dente_squalo: 6, perla: 15, conchiglia: 1, lana: 1, pesce_cotto: 1, pesce_crudo: 1, cocco: 1, polpa_cactus: 1, funghi: 1, sciabola: 18, pistola: 40, lancia: 4, arco: 8, cannone: 12, munizioni: 1, piume: 1, uovo: 1, tronco: 1, assi: 1, oro_grezzo: 12, lingotto_oro: 35, ferro_grezzo: 2, lingotto_ferro: 5, carbone: 1, spada_ferro: 20 };
+  const SELL = { grano: 1, mais: 1, carota: 1, patata: 1, pomodoro: 1, zucca: 3, zuppa: 4, pelle: 4, dente_squalo: 6, perla: 15, conchiglia: 1, lana: 1, pesce_cotto: 1, pesce_crudo: 1, cocco: 1, polpa_cactus: 1, funghi: 1, sciabola: 18, pistola: 40, lancia: 4, arco: 8, cannone: 12, munizioni: 1, piume: 1, uovo: 1, tronco: 1, assi: 1, oro_grezzo: 12, lingotto_oro: 35, ferro_grezzo: 2, lingotto_ferro: 5, carbone: 1, spada_ferro: 20 };
   Q.stock = (npc) => npc.def.role === 'locandiere' ? SHOP.oste : SHOP.base.concat(SHOP[npc.village.style] || []);
 
   /* ---------------- voci ---------------- */

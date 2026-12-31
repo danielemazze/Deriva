@@ -144,7 +144,7 @@
   const okAt = (def, h) => (def.sea ? h < -2.2 : def.amph ? h > -2.6 : def.peaceful ? h > -0.6 : h > (def.human ? 0.5 : 1.2));
   /* ---------- allevamento: cibo, trappole, accoppiamento, cuccioli ----------
      ctx = { players: [{x, z, food}], traps: [{id, x, z, full}], animals: [stati], birth(stato), event(tipo, a, t) } */
-  G.BREED = { pecora: ['fibra', 'bacche'], mucca: ['fibra', 'bacche'], maiale: ['funghi', 'bacche', 'cocco'], gallina: ['bacche', 'fibra'], coniglio: ['bacche', 'fibra'] };
+  G.BREED = { pecora: ['fibra', 'bacche', 'grano'], mucca: ['fibra', 'bacche', 'grano'], maiale: ['funghi', 'bacche', 'cocco', 'carota', 'patata'], gallina: ['bacche', 'fibra', 'semi_grano'], coniglio: ['bacche', 'fibra', 'carota'] };
   function moveToward(a, tx, tz, sp, dt, blocks, stop) {
     const def = G.SPECIES[a.sp], dx = tx - a.x, dz = tz - a.z, d = Math.hypot(dx, dz);
     a.yaw += G.angleDiff(a.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 5);

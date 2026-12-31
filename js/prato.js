@@ -241,6 +241,7 @@
     const R = G.state && G.state.removed, pre = `${ch.cx},${ch.cz},g,`;
     if (R && R.size) { if (!ch.gcut) { ch.gcut = []; for (const id of R) if (id.startsWith(pre)) ch.gcut.push(id); } for (const id of ch.gcut) { const p = id.split(','), gx = +p[3], gz = +p[4]; if (gx < PR.cells && gz < PR.cells) { const [x, z] = PR.cellPos(ch.cx, ch.cz, gx, gz); zero(x, z, Math.max(0.75, step * 0.72), Math.max(0.75, step * 0.72), true); } } }
     if (G.Build) for (const p of G.Build.pieces) { if (!/^(pavimento|letto|banco|baule|forziere|falo|fornace)/.test(p.t) || p.x < x0 - 2 || p.x > x0 + 66 || p.z < z0 - 2 || p.z > z0 + 66) continue; if (Math.abs(p.y - G.World.groundAt(p.x, p.z)) > 1.6) continue; const r = p.t.startsWith('pav') ? 1.9 : 0.9; zero(p.x, p.z, r, r); }
+    if (G.Campi) for (const p of G.Campi.all()) if (p.x > x0 - 2 && p.x < x0 + 66 && p.z > z0 - 2 && p.z < z0 + 66) zero(p.x, p.z, 0.62, 0.62);
     if (G.Dig) for (const s of G.Dig.list) { const r = Math.abs(s[3]); if (s[0] < x0 - r || s[0] > x0 + 64 + r || s[2] < z0 - r || s[2] > z0 + 64 + r) continue; const h = G.heightAt(s[0], s[2]); if (Math.abs(h - s[1]) < r + 0.3) zero(s[0], s[2], r + 0.5, r + 0.5, true); }
     return D;
   }

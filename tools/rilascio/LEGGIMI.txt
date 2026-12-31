@@ -35,6 +35,20 @@ montagne con la neve. Il nome del bioma è accanto all'orologio.
 Nota: i biomi cambiano la forma del mondo, quindi un mondo creato con la
 versione precedente avrà isole diverse da come le ricordavi.
 
+NOVITÀ DELLA 1.28 «Campi»
+- Si coltiva. Con la zappa (tasto destro sul prato) prepari la terra, poi
+  pianti i semi, che crescono piano piano: circa un giorno di gioco o due.
+- Serve acqua: un fiume o un laghetto entro 5 metri, la pioggia, oppure
+  una ciotola d'acqua potabile. All'asciutto le piante si fermano.
+- Grano, mais, carote, patate, pomodori e zucche. I semi si trovano
+  nell'erba alta, dai mercanti dei borghi agricoli e dai raccolti.
+- Ricette: zappa come in Minecraft (2 materiali in alto, 2 bastoni sotto),
+  3 spighe = pane, carota + patata + pomodoro sopra una ciotola = zuppa.
+- Le ossa di gallina fanno da concime.
+- Ascia, piccone, zappa, pala, coltelli, spade e lancia rifatti: ferro
+  forgiato, selce scheggiata, legno con le venature, legature vere.
+- Campi coltivati anche nei borghi agricoli.
+
 NOVITÀ DELLA 1.27.1 «Vento che cambia»
 - Il vento non si sceglie più quando si crea il mondo: durante la partita
   sale e scende da solo, e le onde lo seguono. Un avviso ti dice quando

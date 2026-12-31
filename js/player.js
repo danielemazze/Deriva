@@ -90,6 +90,7 @@
     const MAT = G.MAT;
     if (G.Music && G.Music.is(id)) return G.Music.mesh(id);
     if (G.M3D && G.M3D.has(id)) { const g = new THREE.Group(), m = G.M3D.mesh(id, id === 'bastone' ? 1 : 1.5); if (id === 'bastone') { m.rotation.set(0.2, 0.3, Math.PI / 2 - 0.2); m.position.set(0, 0.12, 0); } else m.position.set(0.01, 0.05, -0.02); g.add(m); g.position.set(0.02, 0.0, -0.06); return g; }
+    if (G.Campi && G.Campi.has(id)) { const g = new THREE.Group(), m = G.Campi.mesh(id); m.scale.setScalar(/^semi/.test(id) ? 1.15 : id === 'zucca' ? 1.15 : 1.25); m.position.set(-0.02, 0.02, -0.04); m.rotation.set(0.25, 0.5, id === 'grano' || id === 'carota' || /^mais/.test(id) ? 0.35 : 0); g.add(m); g.position.set(0.02, 0.0, -0.06); return g; }
     const det = G.Tools && G.Tools.build(id);
     if (det) { det.rotation.x += -0.25; det.position.set(0.02, 0.0, -0.06); return det; }
     const g = new THREE.Group();
@@ -584,6 +585,7 @@
     else if (tg.kind === 'boat' && tg.boat.free && !tg.boat.sunk) { G.FreeBoat.hit(P, tg.boat); }
     else if (tg.kind === 'piece') {
       const p = tg.piece;
+      if (p.t === 'campo') { G.Campi.hit(P, p); return; }
       if (p.gen && G.Lockpick && G.Lockpick.locked(p)) { G.UI.toast('Questo forziere è chiuso a chiave'); return; } p.hp = (p.hp === undefined ? (G.Build.isStone && G.Build.isStone(p.t) ? 6 : 3) : p.hp) - (tool === 'ascia' ? 1.5 : tool === 'piccone' ? 1.5 * pow : 1);
       G.FX.burst(P.cam.position.x + _dir.x * tg.t, P.cam.position.y + _dir.y * tg.t, P.cam.position.z + _dir.z * tg.t, [0.75, 0.55, 0.3], 6, 2);
       { const mx = G.Build.isStone && G.Build.isStone(p.t) ? 6 : 3; if (p.hp > 0) Crack.hit(p, P.cam.position.clone().addScaledVector(_dir, tg.t), 1 - p.hp / mx, 0.9); else Crack.clear(); P._shakeP = p; P._shakeT = 0.2; }
@@ -638,6 +640,7 @@
     } else if (res.type === 'grass') {
       G.FX.burst(res.x, res.y + 0.3, res.z, [0.4, 0.55, 0.2], 5, 1.5);
       G.World.removeResource(res); if (Math.random() < (tool === 'coltello' ? 1 : 0.7)) P.give('fibra', 1 + (G.Skills.chance('contadino', 0.02) ? 1 : 0)); G.Skills.add('contadino', 1);
+      { const r = Math.random(), s = r < 0.18 ? 'semi_grano' : r < 0.21 ? 'semi_mais' : r < 0.235 ? 'semi_pomodoro' : r < 0.25 ? 'semi_zucca' : r < 0.275 ? 'carota' : r < 0.30 ? 'patata' : null; if (s) { P.give(s, 1); if (!P._seme) { P._seme = 1; G.UI.toast('Hai trovato qualcosa da piantare: con una zappa prepari la terra', 'good'); } } }
     } else if (res.type === 'shell') { G.World.removeResource(res); P.give('conchiglia', 1); }
     else if (res.type === 'wood') {
       // tronchi caduti, ceppi e legni portati dal mare
@@ -688,6 +691,7 @@
   P.secondary = function () {
     const it = P.held(), id = it ? it.id : null, tg = P.target;
     if (P.placing) { G.UI.placeConfirm(); return; }
+    if (G.Campi && G.Campi.use(P)) return;
     if (G.Sea && G.Sea.station && G.Sea.station.land) { G.Sea.stationLeave(P); return; }
     if (G.Mount && G.Mount.trySecondary(P)) return;
     if (!P.target && G.Music && G.Music.secondary(P)) return;
@@ -773,6 +777,7 @@
     }
     if (tg && tg.kind === 'piece') {
       const p = tg.piece;
+      if (p.t === 'campo') { G.Campi.use(P); return; }
       if (p.t === 'porta') { p.open = !p.open; G.Build.refresh(p); if (G.Net && G.Net.on) G.Net.send({ t: 'bupd', id: p.id, open: p.open ? 1 : 0 }); if (G.Audio) G.Audio.door(); return; }
       if (p.t === 'baule' || p.t === 'forziere') {
         if (G.Lockpick && G.Lockpick.locked(p)) { if (P.crouch) G.Lockpick.start(p); else G.UI.toast('Chiuso a chiave: accovacciati (Maiusc) per scassinarlo, senza farti vedere'); return; }

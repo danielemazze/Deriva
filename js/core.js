@@ -82,13 +82,14 @@ G.PRESETS = {
   alta: { label: 'Alta', pixel: 0.85, shadows: 2048, godrays: true, view: 5, grass: 1.0, texSize: 1024, waterSeg: 280, fx: true, ao: true },
   ultra: { label: 'Ultra', pixel: 0.8, shadows: 3072, godrays: true, view: 6, grass: 1.4, texSize: 1024, waterSeg: 340, fx: true, ao: true },
 };
-G.VERSION = '1.27.1';
+G.VERSION = '1.28';
 // novità mostrate nella pagina principale (cambiano a ogni aggiornamento)
-G.NEWS = { v: '1.27.1', t: 'Vento che cambia', d: '31 dicembre 2026', items: [
-  ['vento', 'Il vento sale e scende da solo durante la partita, e le onde con lui'],
-  ['bussola', 'Quando crei un mondo non devi più scegliere il vento'],
-  ['fiore', 'Col vento si muovono solo onde, prato e pioggia: alberi e villaggi stanno fermi'],
-  ['tempesta', 'Dalla 1.27: ogni tanto arriva una tempesta con fulmini e mare grosso'],
+G.NEWS = { v: '1.28', t: 'Campi', d: '31 dicembre 2026', items: [
+  ['fiore', 'Si coltiva: zappa il prato, pianta i semi e aspetta il raccolto'],
+  ['sole', 'Sei colture: grano, mais, carote, patate, pomodori e zucche'],
+  ['fuoco', 'Cibi nuovi: pane dal grano, zuppa dell’orto, pannocchie e patate cotte'],
+  ['corsa', 'Ascia, piccone, zappa, pala, coltelli e spade rifatti da capo'],
+  ['vento', 'Il vento cambia da solo; alberi e villaggi stanno fermi'],
 ] };
 /* versione web (anche per telefono): stesso gioco, pubblicato su GitHub Pages */
 G.WEB_URL = 'danielemazze.github.io/Deriva';

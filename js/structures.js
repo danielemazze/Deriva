@@ -439,7 +439,7 @@
       bk.add('palmLeaves', palmCache.leaves.clone().applyMatrix4(m), [1, 1, 1], false);
       cols.push({ x0: p.x - 0.3, x1: p.x + 0.3, y0: p.y, y1: p.y + 6, z0: p.z - 0.3, z1: p.z + 0.3 });
     } else if (p.k === 'campo') {
-      for (let i = 0; i < 6; i++) { put(bk, 'stone', BOX(9, 0.15, 0.7, 0, 0.02, -3.2 + i * 1.3), mtx, [0.5, 0.38, 0.28]); for (let k = 0; k < 14; k++) { const g = M().cards(0.8, 0.9, 2, true); g.translate(-4.2 + k * 0.65, 0.05, -3.2 + i * 1.3); g.applyMatrix4(mtx); bk.add('wheat', g, [1.15, 1.0, 0.55], false); } }
+      G.Campi.village('v:' + v.id + ':' + Math.round(p.x) + ',' + Math.round(p.z), p.x, p.z, v.seed ^ Math.round(p.x * 7)); // campo coltivato, disegnato come quelli dei giocatori
     } else if (p.k === 'falo') {
       gen.push({ t: 'falo', id: 'g:' + v.id + ':falo', x: p.x, y: p.y, z: p.z, rot: 0 });
     }

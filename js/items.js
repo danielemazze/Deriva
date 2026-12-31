@@ -60,6 +60,22 @@
     piccone: { n: 'Piccone di pietra', d: 'Spacca le rocce velocemente.', cat: 'tool', stack: 1 },
     coltello: { n: 'Coltello di pietra', d: 'Per cacciare e tagliare fibre.', cat: 'tool', stack: 1 },
     canna: { n: 'Canna da pesca', d: 'Clic destro verso il mare per lanciare. Clic destro quando il galleggiante affonda.', cat: 'tool', stack: 1 },
+    zappa_legno: { n: 'Zappa di legno', d: 'Tasto destro sul prato per zappare la terra e poi seminare.', cat: 'tool', stack: 1 },
+    zappa: { n: 'Zappa di pietra', d: 'Tasto destro sul prato per zappare la terra e poi seminare.', cat: 'tool', stack: 1 },
+    zappa_ferro: { n: 'Zappa di ferro', d: 'Zappa molto più in fretta.', cat: 'tool', stack: 1 },
+    semi_grano: { n: 'Semi di grano', d: 'Si trovano raccogliendo l’erba alta. Vanno nella terra zappata.', cat: 'res' },
+    semi_mais: { n: 'Semi di mais', d: 'Da una pannocchia o, ogni tanto, dall’erba alta. Vanno nella terra zappata.', cat: 'res' },
+    semi_pomodoro: { n: 'Semi di pomodoro', d: 'Da un pomodoro. La pianta continua a dare frutti dopo il raccolto.', cat: 'res' },
+    semi_zucca: { n: 'Semi di zucca', d: 'Da una zucca. Vanno nella terra zappata.', cat: 'res' },
+    grano: { n: 'Grano', d: 'Tre spighe fanno una pagnotta. Piace a mucche e pecore.', cat: 'res' },
+    mais: { n: 'Mais', d: 'Buono crudo, meglio arrostito sul falò.', cat: 'food', food: 6, water: 3 },
+    mais_cotto: { n: 'Pannocchia arrosto', d: 'Dolce e croccante.', cat: 'food', food: 16, water: 1 },
+    carota: { n: 'Carota', d: 'Si mangia, oppure si pianta nella terra zappata per averne altre.', cat: 'food', food: 6, water: 4 },
+    patata: { n: 'Patata', d: 'Si pianta nella terra zappata per averne altre. Meglio cuocerla.', cat: 'food', food: 3 },
+    patata_cotta: { n: 'Patata al cartoccio', d: 'Calda e sostanziosa.', cat: 'food', food: 17 },
+    pomodoro: { n: 'Pomodoro', d: 'Succoso: sfama e disseta.', cat: 'food', food: 6, water: 9 },
+    zucca: { n: 'Zucca', d: 'Grande e dolce. Con una se ne ricavano quattro semi.', cat: 'food', food: 10, water: 6 },
+    zuppa: { n: 'Zuppa dell’orto', d: 'Carota, patata e pomodoro in una ciotola: il pasto più completo.', cat: 'food', food: 34, water: 22, ret: 'ciotola' },
     libro: { n: 'Libro del costruttore', d: 'Progetti delle barche e ricettario. Tasto B o clic destro.', cat: 'tool', stack: 1 },
     banco: { n: 'Banco da lavoro', d: 'Sblocca la griglia di creazione 5×5.', cat: 'place' },
     falo: { n: 'Falò', d: 'Cuoce il cibo e fa luce di notte.', cat: 'place' },
@@ -154,13 +170,13 @@
 
   G.COOK = {
     pollo_crudo: 'pollo_cotto', montone_crudo: 'montone_cotto', manzo_crudo: 'manzo_cotto', coniglio_crudo: 'coniglio_cotto',
-    maiale_crudo: 'maiale_cotto', pesce_crudo: 'pesce_cotto', tentacolo_crudo: 'tentacolo_cotto', uovo: 'uovo_cotto', funghi: 'funghi_cotti', ciotola_salata: 'ciotola_acqua',
+    maiale_crudo: 'maiale_cotto', pesce_crudo: 'pesce_cotto', tentacolo_crudo: 'tentacolo_cotto', uovo: 'uovo_cotto', funghi: 'funghi_cotti', patata: 'patata_cotta', mais: 'mais_cotto', ciotola_salata: 'ciotola_acqua',
   };
   // fornace: minerale → lingotto; il combustibile (carbone o tronchi) fonde un certo numero di pezzi
   G.SMELT = { ferro_grezzo: 'lingotto_ferro', oro_grezzo: 'lingotto_oro' };
   G.SMELT_FUEL = { carbone: 2, tronco: 1 };
   // classe e forza degli attrezzi (le versioni di ferro fanno lo stesso lavoro, più in fretta)
-  const TOOLCLS = { ascia_ferro: 'ascia', piccone_ferro: 'piccone', pala_ferro: 'pala', coltello_ossidiana: 'coltello', ascia_legno: 'ascia', piccone_legno: 'piccone' };
+  const TOOLCLS = { ascia_ferro: 'ascia', piccone_ferro: 'piccone', pala_ferro: 'pala', coltello_ossidiana: 'coltello', ascia_legno: 'ascia', piccone_legno: 'piccone', zappa_legno: 'zappa', zappa_ferro: 'zappa' };
   G.toolClass = (id) => (id ? TOOLCLS[id] || id : null);
   G.toolPower = (id) => (/_ferro$/.test(id || '') ? 1.8 : /_legno$/.test(id || '') ? 0.6 : 1);
   // danno delle armi, nella stessa scala della vita di un giocatore (100)
@@ -182,12 +198,17 @@
   /* ----------------- RICETTE -----------------
      Le lettere mappano gli oggetti; '.' è vuoto.
      size: griglia minima richiesta (3 = inventario, 5 = banco) */
-  const K = { G: 'osso_gallina', K: 'coltello', T: 'tronco', A: 'assi', B: 'bastone', F: 'fibra', C: 'corda', P: 'pietra', L: 'lana', S: 'stoffa', O: 'foglie', X: 'baule', W: 'piume', H: 'pelle', N: 'carbone', Y: 'ossidiana', I: 'lingotto_ferro', R: 'chiodi' };
+  const K = { G: 'osso_gallina', K: 'coltello', T: 'tronco', A: 'assi', B: 'bastone', F: 'fibra', C: 'corda', P: 'pietra', L: 'lana', S: 'stoffa', O: 'foglie', X: 'baule', W: 'piume', H: 'pelle', N: 'carbone', Y: 'ossidiana', I: 'lingotto_ferro', R: 'chiodi', 1: 'grano', 2: 'mais', 3: 'carota', 4: 'patata', 5: 'pomodoro', 6: 'zucca', 7: 'ciotola' };
   const R = (out, n, rows, extra) => Object.assign({ out, n, rows }, extra || {});
   G.RECIPES = [
     R('assi', 4, ['T']),
     R('bastone', 4, ['A', 'A']),
     R('corda', 1, ['FFF']),
+    R('pane', 1, ['111']),
+    R('zuppa', 1, ['345', '.7.']),
+    R('semi_mais', 2, ['2']),
+    R('semi_pomodoro', 2, ['5']),
+    R('semi_zucca', 4, ['6']),
     R('banco', 1, ['AA', 'AA']),
     R('falo', 1, ['.B.', 'BTB', 'PPP']),
     R('torcia', 4, ['F', 'B']),
@@ -197,6 +218,8 @@
     R('ascia', 1, ['PP', 'PB', '.B']),
     R('piccone', 1, ['PPP', '.B.', '.B.']),
     R('coltello', 1, ['P', 'B']),
+    R('zappa_legno', 1, ['AA', '.B', '.B']),
+    R('zappa', 1, ['PP', '.B', '.B']),
     R('canna', 1, ['..B', '.BC', 'B.C']),
     R('ciotola', 2, ['A.A', '.A.']),
     R('stoffa', 1, ['LL', 'LL']),
@@ -253,6 +276,7 @@
     R('piccone_ferro', 1, ['III', '.B.', '.B.']),
     R('cannocchiale', 1, ['IYI', '.H.'], { size: 5 }),
     R('ascia_ferro', 1, ['II', 'IB', '.B']),
+    R('zappa_ferro', 1, ['II', '.B', '.B']),
     R('pala_ferro', 1, ['.I.', '.B.', '.B.']),
     R('spada_ferro', 1, ['I', 'I', 'B']),
     R('fasciame', 2, ['AAA']),
@@ -551,9 +575,12 @@
     zavorra(c) { rr(c, 10, 22, 44, 30, 6); c.fillStyle = lg(c, 0, 22, 0, 52, ['#9a9ea3', '#5f6368']); c.fill(); outline(c); c.fillStyle = 'rgba(255,255,255,0.25)'; c.font = 'bold 13px sans-serif'; c.fillText('280', 20, 42); },
     panca(c) { rr(c, 8, 26, 48, 8, 2); c.fillStyle = '#b08050'; c.fill(); outline(c, 1.5); for (const x of [12, 46]) { rr(c, x, 34, 6, 18, 1); c.fillStyle = '#7a4e26'; c.fill(); outline(c, 1.2); } },
   });
+  const FOTO = new Set('ascia ascia_legno ascia_ferro piccone piccone_legno piccone_ferro zappa zappa_legno zappa_ferro pala pala_ferro coltello coltello_ossidiana lancia sciabola spada_legno spada_ferro semi_grano semi_mais semi_pomodoro semi_zucca grano mais mais_cotto carota patata patata_cotta pomodoro zucca zuppa'.split(' '));
+  G.FOTO = FOTO;
   G.icon = function (id) {
     if (G.iconCache[id]) return G.iconCache[id];
     if (G.M3D && G.M3D.has(id)) return (G.iconCache[id] = 'assets/m3d/' + id + '.png'); // foto del modello 3D
+    if (FOTO.has(id)) return (G.iconCache[id] = 'assets/icone/' + id + '.png'); // foto degli utensili e dei raccolti (tools/icone)
     const cv = document.createElement('canvas'); cv.width = cv.height = ICON;
     const ctx = cv.getContext('2d');
     ctx.shadowColor = 'rgba(0,0,0,0.35)'; ctx.shadowBlur = 3; ctx.shadowOffsetY = 2;

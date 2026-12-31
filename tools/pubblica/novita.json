@@ -1,18 +1,22 @@
 {
- "v": "1.27.1",
- "name": "Vento che cambia",
+ "v": "1.28",
+ "name": "Campi",
  "exe": "1.21.1",
  "date": "31 dicembre 2026",
- "sum": "Il vento sale e scende da solo durante la partita, e con lui le onde. Alberi e villaggi ora stanno fermi.",
+ "sum": "Zappa, semi e raccolti: ora si coltiva. E tutti gli utensili sono rifatti da capo.",
  "items": [
-  "Quando crei un mondo non devi più scegliere il vento.",
-  "Durante la partita il vento cambia da solo, dalla bava di vento alla burrasca, e le onde crescono e calano con lui.",
-  "Un avviso ti dice quando il vento si è alzato o è calato di parecchio.",
-  "Col vento si muovono solo onde, prato e pioggia: alberi, cespugli, case, mulini, stoffe, vele e bandiere stanno fermi.",
-  "Con /vento 7 NE lo fissi; con /vento auto torna a cambiare da solo."
+  "Con la zappa prepari la terra del prato, poi pianti i semi: le piante crescono piano piano, in un giorno o due di gioco.",
+  "La terra ha bisogno d’acqua: un fiume o un laghetto entro cinque metri, la pioggia o una ciotola d’acqua potabile.",
+  "Sei colture, ognuna con cinque stadi di crescita: grano, mais, carote, patate, pomodori e zucche.",
+  "Semi nell’erba alta, dai mercanti dei borghi agricoli e dai raccolti. Le ossa di gallina fanno da concime.",
+  "Cibi nuovi: pane dal grano, zuppa dell’orto, pannocchie arrosto e patate al cartoccio.",
+  "Ascia, piccone, zappa, pala, coltelli, spade e lancia rifatti: ferro forgiato, selce scheggiata, legno e legature vere, anche nelle icone.",
+  "I borghi agricoli hanno campi coltivati veri."
  ],
- "hero": "foto/hero_1.27.1.jpg",
+ "hero": "foto/hero_1.28.jpg",
  "foto": [
-  "foto/vento_debole.jpg"
+  "foto/utensili_128.jpg",
+  "foto/campo_128.jpg",
+  "foto/villaggio_128.jpg"
  ]
 }

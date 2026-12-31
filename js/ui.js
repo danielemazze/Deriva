@@ -110,6 +110,7 @@
     }
     if (tg.kind === 'piece') {
       const pc = tg.piece;
+      if (pc.t === 'campo') return G.Campi.html(pc, k);
       if (G.Lockpick && G.Lockpick.locked(pc)) return `<div class="tname">${G.ico('lucchetto')} Baule chiuso a chiave</div><div class="thint">${p.crouch ? `${k(G.isTouch ? 'Usa' : 'E')} <b class="steal">Scassina</b> · ${G.Stealth && G.Stealth.seen ? '<span class="steal">ti stanno guardando</span>' : 'nessuno ti vede'}` : `accovacciati (${k('Maiusc')}) per scassinarlo`} · ${G.Player.count('grimaldello')} grimaldelli</div>`; const h = PIECE_HINT[pc.t];
       const nm = G.ITEMS[pc.t] ? G.ITEMS[pc.t].n : pc.t === 'forziere' ? 'Forziere' : pc.t;
       return `<div class="tname">${nm}</div><div class="thint">${h ? `${k(G.useKey())} ${h}` : ''}${pc.gen ? '' : `${h ? ' · ' : ''}${k('Clic sinistro')} smonta`}</div>`;
@@ -264,6 +265,8 @@
     else if (id === 'pistola' || id === 'pistola_capitano') k.push(['Clic sinistro', 'spara (servono munizioni)']);
     else if (G.FreeBoat && G.FreeBoat.isPiece(id) && id !== 'torcia' && id !== 'baule') k.push(['Tasto destro', id === 'fasciame' || id === 'ponte_barca' ? 'sul mare: inizia una barca libera · su una barca: monta' : 'su una barca libera: monta']);
     else if (['pala', 'piccone'].includes(G.toolClass(id))) k.push(['Clic sinistro sul terreno', G.toolClass(id) === 'pala' ? 'scava (o scava sulla X)' : 'scava nella roccia']);
+    else if (G.toolClass(id) === 'zappa') k.push([G.isTouch ? 'Usa' : 'Tasto destro sul prato', 'zappa la terra']);
+    else if (G.Campi && G.Campi.bySeed[id]) k.push([G.isTouch ? 'Usa' : 'Tasto destro sulla terra zappata', 'pianta']);
     else if (id === 'cannocchiale') { k.push([G.isTouch ? 'Guarda' : 'Tieni premuto tasto destro', 'guarda lontano']); k.push([G.isTouch ? 'Zoom' : 'Rotella', 'ingrandimento ×2–×8']); }
     const use = id === 'mappa_tesoro' ? 'leggi la mappa' : d && d.cat === 'blueprint' ? 'impara il progetto' : id === 'libro' ? 'apri il libro' : id === 'canna' ? (p.fish ? 'tira su la lenza' : 'lancia la lenza') : id === 'ciotola' ? 'raccogli acqua' : id === 'terra' ? 'rimetti la terra nel buco' : d && G.Build.isPlaceable(id) ? 'posiziona' : d && (d.food || d.water) ? 'mangia / bevi' : null;
     if (p.fly) k.push(['W A S D', 'vola'], ['Spazio / Maiusc', 'sali / scendi'], ['Ctrl', 'veloce'], ['Spazio ×2', 'atterra']);
@@ -530,9 +533,10 @@
     ['Barche', 'fasciame', ['fasciame', 'ponte_barca', 'zavorra', 'timone', 'albero_barca', 'vela', 'remo', 'panca', 'cannone', 'progetto_canoa', 'progetto_catamarano', 'progetto_galeone', 'progetto_vascello', 'vela_leggendaria', 'corda', 'stoffa', 'assi', 'chiodi', 'munizioni', 'baule', 'torcia', 'cannocchiale', 'bussola_oro']],
     ['Legno', 'muro', ['pavimento', 'muro', 'muro_porta', 'muro_finestra', 'porta', 'tetto', 'scala', 'recinto', 'torcia', 'banco', 'baule', 'barile', 'letto', 'falo', 'trappola', 'assi', 'tronco', 'bastone', 'chiodi', 'corda', 'ascia_ferro']],
     ['Pietra', 'muro_pietra', ['pavimento_pietra', 'muro_pietra', 'muro_porta_pietra', 'muro_finestra_pietra', 'tetto_pietra', 'scala_pietra', 'pilastro', 'porta', 'torcia', 'camino', 'fornace', 'baule', 'letto', 'banco', 'pietra', 'carbone', 'lingotto_ferro', 'piccone_ferro']],
-    ['Attrezzi', 'piccone_ferro', ['piccone_ferro', 'ascia_ferro', 'pala_ferro', 'coltello', 'canna', 'cannocchiale', 'scudo', 'ciotola', 'lanterna', 'bussola_oro', 'pinne', 'mappa_tesoro', 'piccone', 'ascia', 'pala', 'cappello_lana', 'maglione_lana', 'mantello_pelle', 'stivali_pelle', 'cappello_paglia']],
+    ['Attrezzi', 'piccone_ferro', ['piccone_ferro', 'ascia_ferro', 'pala_ferro', 'zappa_ferro', 'coltello', 'canna', 'cannocchiale', 'scudo', 'ciotola', 'lanterna', 'bussola_oro', 'pinne', 'mappa_tesoro', 'piccone', 'ascia', 'pala', 'cappello_lana', 'maglione_lana', 'mantello_pelle', 'stivali_pelle', 'cappello_paglia']],
     ['Armi', 'spada_ferro', ['spada_ferro', 'sciabola', 'lancia', 'arco', 'freccia', 'pistola', 'pistola_capitano', 'munizioni', 'coltello_ossidiana', 'scudo', 'cannone', 'trappola']],
     ['Luce', 'torcia', ['torcia', 'lanterna', 'falo', 'camino', 'fornace', 'carbone', 'tronco', 'letto', 'baule', 'banco']],
+    ['Orto', 'zappa_ferro', ['zappa_ferro', 'semi_grano', 'semi_mais', 'carota', 'patata', 'semi_pomodoro', 'semi_zucca', 'ciotola_acqua', 'osso_gallina', 'zappa', 'zappa_legno', 'recinto', 'grano', 'mais', 'pomodoro', 'zucca', 'pane', 'zuppa', 'mais_cotto', 'patata_cotta', 'ciotola', 'falo', 'baule', 'torcia']],
     ['Cibo', 'pesce_cotto', ['pesce_cotto', 'pollo_cotto', 'manzo_cotto', 'maiale_cotto', 'montone_cotto', 'coniglio_cotto', 'uovo_cotto', 'funghi_cotti', 'bacche', 'cocco', 'mela', 'pera', 'arancia', 'limone', 'mango', 'kiwi', 'avocado', 'melone', 'pane', 'polpa_cactus', 'ciotola_acqua', 'canna', 'falo', 'ciotola', 'pesce_crudo', 'uovo']],
     ['Natura', 'tronco', ['tronco', 'assi', 'bastone', 'fibra', 'foglie', 'pietra', 'terra', 'carbone', 'ferro_grezzo', 'oro_grezzo', 'lingotto_ferro', 'lingotto_oro', 'ossidiana', 'lana', 'pelle', 'piume', 'conchiglia', 'perla', 'dente_squalo', 'corda', 'stoffa', 'chiodi', 'doblone']],
   ];
