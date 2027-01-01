@@ -102,7 +102,7 @@
       if (G.toolClass(id) === 'zappa') return true;
       return false;
     }
-    if (G.toolClass(id) === 'zappa') { if (P.wantsInteract() && tg.kind !== 'res') return false; return C.till(P); }
+    if (G.toolClass(id) === 'zappa') { if (P.wantsInteract() && tg.kind !== 'res') return false; if (G.Gesti.fn) return true; if (G.Build.terrainHit(P.cam.position, P.lookDir(new V3()), 4.4) < 0) return false; const a = G.Gesti.di(id); P.swingT = 1; P.actionCd = a.cd; G.Gesti.parte(P, a, () => { if (C.till(P)) G.Gesti.tocca(P, 0.6); }); return true; }
     if (/^semi_/.test(id || '')) { G.UI.toast('I semi vanno nella terra zappata: usa una zappa sul prato', 'warn'); return true; }
     return false;
   };

@@ -126,7 +126,7 @@
     if (P.vmId === id && P._torchSrc) return;
     P.vmId = id;
     P.vmItem.clear();
-    if (id) { if (!P.vmCache[id]) { if (id === 'scudo') { const m = shieldMesh(); m.rotation.y -= 0.5; m.rotation.z -= 0.15; P.vmCache[id] = m; } else P.vmCache[id] = toolMesh(id); } P.vmItem.add(P.vmCache[id]); }
+    if (id) { if (!P.vmCache[id]) { if (id === 'scudo') { const m = shieldMesh(); m.rotation.y -= 0.5; m.rotation.z -= 0.15; P.vmCache[id] = m; } else P.vmCache[id] = (G.Gesti.di(id) && G.Gesti.mesh(id)) || toolMesh(id); } P.vmItem.add(P.vmCache[id]); }
     const rt = id === 'torcia' || id === 'lanterna';
     P.heldTorch = rt || lt;
     P.torchPower = id === 'lanterna' || lid === 'lanterna' ? 2.4 : 0.85;
@@ -335,6 +335,7 @@
     P.vmL.position.set(-0.52 + bk * 0.32, -0.4 + bk * 0.14, -0.6 + bk * 0.08);
     P.vm.position.set(0.5 - bkR * 0.32, -0.4 + bkR * 0.14, -0.62 + bkR * 0.1);
     P.vmLHolder.rotation.set(Math.sin(P.bob) * 0.02, bk * 0.5, 0);
+    if (G.Gesti.update(P, dt) && P.vm.visible) G.Gesti.scuoti(cam);
     P.vmL.visible = P.vm.visible && !!L;
     Crack.update(dt);
     if (P._shakeT > 0 && P._shakeP && P._shakeP.mesh) { P._shakeT -= dt; const m = P._shakeP.mesh, a = P._shakeT > 0 ? Math.sin(P._shakeT * 90) * 0.025 * (P._shakeT / 0.2) : 0; if (m.userData.bx === undefined) { m.userData.bx = m.position.x; m.userData.bz = m.position.z; } m.position.x = m.userData.bx + a; m.position.z = m.userData.bz + a * 0.6; if (P._shakeT <= 0) { m.position.x = m.userData.bx; m.position.z = m.userData.bz; delete m.userData.bx; P._shakeP = null; } }
@@ -516,36 +517,36 @@
   /* ---------------- CREPE: si vede che l'oggetto si sta spaccando, colpo dopo colpo ---------------- */
   const Crack = (G.Crack = { mesh: null, key: null, t: 0, tex: [] });
   function crackTex(stage) {
-    const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
-    let seed = 7 + stage * 0; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-    const N = 2 + stage * 2, L = 30 + stage * 22;
-    const branch = (x0, y0, a, len, w, depth) => {
-      let px = x0, py = y0;
-      x.beginPath(); x.moveTo(px, py);
-      const n = Math.max(3, Math.round(len / 10));
-      for (let i = 0; i < n; i++) { a += (rnd() - 0.5) * 0.9; px += Math.cos(a) * len / n; py += Math.sin(a) * len / n; x.lineTo(px, py); if (depth < 2 && rnd() < 0.18 + stage * 0.04) { x.stroke(); branch(px, py, a + (rnd() < 0.5 ? 0.9 : -0.9), len * 0.5, w * 0.7, depth + 1); x.beginPath(); x.moveTo(px, py); } }
-      x.stroke();
-    };
-    x.lineCap = 'round'; x.lineJoin = 'round';
-    for (const pass of [0, 1]) {
-      seed = 7; x.strokeStyle = pass ? 'rgba(14,10,6,.92)' : 'rgba(255,240,220,.22)'; x.lineWidth = pass ? 1.3 + stage * 0.3 : 2.8 + stage * 0.4;
-      for (let k = 0; k < N; k++) branch(128, 128, (k / N) * 6.283 + rnd() * 0.6, L * (0.6 + rnd() * 0.5), 2, 0);
-    }
-    if (stage >= 3) { const g = x.createRadialGradient(128, 128, 0, 128, 128, 30 + stage * 6); g.addColorStop(0, 'rgba(10,8,5,.55)'); g.addColorStop(1, 'rgba(10,8,5,0)'); x.fillStyle = g; x.fillRect(0, 0, 256, 256); }
-    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t;
+    const N = 512, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'); let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    x.lineJoin = 'miter'; const H = N / 2, L = 70 + stage * 30;
+    // scaglie saltate via attorno al colpo: pietra fresca, più chiara
+    seed = 41; for (let k = 0; k < stage * 5; k++) { const a = rnd() * 6.283, d = rnd() * rnd() * (24 + stage * 20), s = 7 + rnd() * (8 + stage * 4), px = H + Math.cos(a) * d, py = H + Math.sin(a) * d, n = 4 + ((rnd() * 3) | 0); x.beginPath(); for (let i = 0; i < n; i++) { const b = i / n * 6.283 + rnd() * 0.7, r = s * (0.5 + rnd() * 0.7); x.lineTo(px + Math.cos(b) * r, py + Math.sin(b) * r * 0.8); } x.closePath(); const g = x.createLinearGradient(px, py - s, px, py + s); g.addColorStop(0, 'rgba(12,11,10,.55)'); g.addColorStop(0.45, 'rgba(150,145,136,.35)'); g.addColorStop(1, 'rgba(205,200,190,.42)'); x.fillStyle = g; x.fill(); }
+    // fenditure: tratti spezzati che si assottigliano verso la punta
+    const ramo = (px, py, a, len, w, dep) => { const n = Math.max(3, Math.round(len / 15)); for (let i = 0; i < n; i++) { const b = a + (rnd() - 0.5) * 1.5, s = len / n * (0.6 + rnd() * 0.8), qx = px + Math.cos(b) * s, qy = py + Math.sin(b) * s, lw = w * (1 - i / n * 0.8); x.strokeStyle = 'rgba(210,204,194,.20)'; x.lineWidth = lw * 0.8; x.beginPath(); x.moveTo(px + 1.3, py + 1.5); x.lineTo(qx + 1.3, qy + 1.5); x.stroke(); x.strokeStyle = 'rgba(8,7,6,.88)'; x.lineWidth = lw; x.beginPath(); x.moveTo(px, py); x.lineTo(qx, qy); x.stroke(); px = qx; py = qy; if (dep < 2 && i > 0 && rnd() < 0.16) ramo(px, py, a + (rnd() < 0.5 ? 1 : -1) * (0.6 + rnd() * 0.5), len * (1 - i / n) * 0.55, lw * 0.65, dep + 1); } };
+    seed = 7; for (let k = 0; k < 2 + stage; k++) ramo(H, H, k * 2.4 + rnd() * 0.5, L * (0.55 + rnd() * 0.6), 2.0 + stage * 0.45, 0);
+    x.globalCompositeOperation = 'destination-in'; const m = x.createRadialGradient(H, H, 0, H, H, H * 0.96); m.addColorStop(0, '#000'); m.addColorStop(0.8, '#000'); m.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = m; x.fillRect(0, 0, N, N);
+    const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t;
+  }
+  Crack.materiale = () => { if (!Crack.mat) { for (let i = 1; i <= 5; i++) Crack.tex[i] = crackTex(i); Crack.mat = new THREE.MeshStandardMaterial({ map: Crack.tex[1], roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }); } return Crack.mat; };
+  // le crepe seguono la forma vera della roccia o del tronco: si prendono i suoi triangoli attorno al punto colpito
+  const piatto = new THREE.PlaneGeometry(1, 1);
+  function suForma(res, pos, sz, dir) {
+    const k = res && res.entry && G.World.kinds[res.kind]; if (!k) return null; const g = k.parts[0].geo, A = g.attributes.position, I = g.index, n = I ? I.count : A.count, m = new THREE.Matrix4().fromArray(res.entry.m), L = new V3().copy(pos).applyMatrix4(new THREE.Matrix4().copy(m).invert()), sc = m.getMaxScaleOnAxis(), r = sz * 0.75 / sc;
+    const v = [new V3(), new V3(), new V3()], nn = new V3(), e1 = new V3(), rt = new V3().crossVectors(dir, new V3(0, 1, 0)).normalize(), up = new V3().crossVectors(rt, dir), sp = Math.random() * 6.28, ca = Math.cos(sp), sa = Math.sin(sp), O = [], U = [];
+    for (let i = 0; i < n; i += 3) { let near = false; for (let j = 0; j < 3; j++) { const q = I ? I.getX(i + j) : i + j; v[j].fromBufferAttribute(A, q); if (v[j].distanceToSquared(L) < r * r) near = true; } if (!near) continue; for (const q of v) q.applyMatrix4(m); nn.subVectors(v[1], v[0]).cross(e1.subVectors(v[2], v[0])).normalize(); if (nn.dot(dir) > -0.08) continue;
+      for (const q of v) { e1.subVectors(q, pos); const a = e1.dot(rt) / sz, b = e1.dot(up) / sz; O.push(q.x - pos.x + nn.x * 0.004, q.y - pos.y + nn.y * 0.004, q.z - pos.z + nn.z * 0.004); U.push(0.5 + a * ca - b * sa, 0.5 + a * sa + b * ca); } }
+    if (O.length < 9) return null; const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(O, 3)); o.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); o.computeVertexNormals(); o.computeBoundingSphere(); return o;
   }
   // key: oggetto colpito · pos: punto colpito · frac: 0 integro → 1 rotto · size: metri
   Crack.hit = function (key, pos, frac, size) {
     if (!Crack.mesh) {
-      for (let i = 1; i <= 5; i++) Crack.tex[i] = crackTex(i);
-      Crack.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: Crack.tex[1], transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
-      Crack.mesh.renderOrder = 4; G.scene.add(Crack.mesh);
+      Crack.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), Crack.materiale());
+      Crack.mesh.renderOrder = 4; Crack.mesh.receiveShadow = true; G.scene.add(Crack.mesh);
     }
     const stage = Math.max(1, Math.min(5, Math.ceil(frac * 5)));
-    if (key !== Crack.key) { Crack.key = key; Crack.mesh.position.copy(pos).addScaledVector(P.lookDir(_o), -0.04); Crack.mesh.rotation.set(0, 0, Math.random() * 6.28); Crack.sz = size; }
+    if (key !== Crack.key) { Crack.key = key; Crack.mesh.position.copy(pos).addScaledVector(P.lookDir(_o), -0.04); Crack.mesh.rotation.set(0, 0, Math.random() * 6.28); Crack.sz = size; if (Crack.mesh.geometry !== piatto) Crack.mesh.geometry.dispose(); const f = suForma(key, pos, size * 1.25, P.lookDir(new V3())); Crack.forma = !!f; Crack.mesh.geometry = f || piatto; if (f) { Crack.mesh.position.copy(pos); Crack.mesh.rotation.set(0, 0, 0); Crack.mesh.scale.setScalar(1); } }
     const m = Crack.mesh; m.material.map = Crack.tex[stage]; m.material.opacity = 1; m.visible = true;
-    m.quaternion.copy(P.cam.quaternion); m.rotateZ(Crack.spin = (Crack.spin || Math.random() * 6.28));
-    m.scale.setScalar(Crack.sz * (0.6 + frac * 0.4));
+    if (!Crack.forma) { m.quaternion.copy(P.cam.quaternion); m.rotateZ(Crack.spin = (Crack.spin || Math.random() * 6.28)); m.scale.setScalar(Crack.sz * (0.6 + frac * 0.4)); }
     Crack.t = 6; Crack.shake = 0.18;
   };
   Crack.clear = function () { Crack.key = null; if (Crack.mesh) Crack.mesh.visible = false; };
@@ -563,6 +564,17 @@
     const W = G.ITEMS[toolId] || {};
     P.swingT = 1; P.actionCd = (W.cd || (tool === 'ascia' || tool === 'piccone' || tool === 'coltello' ? 0.42 : 0.55)) * (W.dmg ? G.Skills.less('spada', 0.006) : 1);
     if (tool === 'pala' && G.Treasure && G.Treasure.dig()) return;
+    // ascia, piccone, zappa e coltello: il gesto si carica e l'effetto arriva quando l'attrezzo tocca
+    const ge = G.Gesti.di(toolId);
+    if (ge) {
+      const t0 = P.target, vel = tool === 'coltello' ? 1 : tool === 'piccone' && !t0 ? Math.min(1.7, 1.25 * Math.sqrt(pow)) : 1.15; P.actionCd = ge.cd / vel;
+      G.Gesti.parte(P, ge, () => { const cd = P.actionCd, sw = P.swingT; if (!P.target && t0 && t0.t !== undefined && t0.kind === 'res' && t0.res.hp > 0) P.target = t0; const r = colpisci(toolId, tool, pow, W); P.actionCd = cd; P.swingT = sw; if (r) G.Gesti.tocca(P, r); }, vel);
+      return;
+    }
+    colpisci(toolId, tool, pow, W);
+  };
+  // quello che succede quando il colpo arriva; restituisce quanto è duro ciò che si è toccato (per il contraccolpo)
+  function colpisci(toolId, tool, pow, W) {
     const tg = P.target;
     // piccone e pala sul terreno (senza bersagli davanti): si scava
     // mira più precisa: si scava anche se davanti c'è uno sperone di roccia, o se il terreno colpito è più vicino del bersaglio
@@ -571,14 +583,14 @@
       P.lookDir(_dir); const gt = G.Dig.raycast(P.cam.position, _dir, 4.6);
       if (gt >= 0 && ((tg.kind === 'res' && tg.res.type === 'cliff') || (tg.t !== undefined && gt < tg.t - 0.15))) digOK = true;
     }
-    if ((tool === 'piccone' || tool === 'pala') && digOK && G.Dig) { if (G.Dig.dig(P, tool, pow)) { P.actionCd = (tool === 'pala' ? 0.5 : 0.45) / Math.sqrt(pow); return; } }
+    if ((tool === 'piccone' || tool === 'pala') && digOK && G.Dig) { if (G.Dig.dig(P, tool, pow)) { P.actionCd = (tool === 'pala' ? 0.5 : 0.45) / Math.sqrt(pow); return 0.9; } }
     const melee = (W.dmg || (tool === 'coltello' ? 2.5 : tool === 'ascia' ? 2 : tool === 'piccone' ? 1.5 : 1)) * (W.dmg ? G.Skills.mul('spada', 0.02) : 1);
     const swordXP = () => { if (W.dmg) G.Skills.add('spada', 2); };
     // tentacoli del Kraken o fiancata pirata a portata di spada
     if (G.Sea && G.Sea.enc.length) { P.lookDir(_dir); const sh = G.Sea.raycast(P.cam.position, _dir, 4); if (sh && (!tg || sh.t < (tg.t || 9))) { G.Sea.hitEnc(sh.enc, melee * 4, P.cam.position.clone().addScaledVector(_dir, sh.t)); swordXP(); return; } }
-    if (G.Demo && (!tg || tg.t > 1.2) && (tool === 'piccone' || tool === 'ascia' || G.creative())) { P.lookDir(_dir); const reach = tg ? tg.t : 4; if (G.Demo.hit(P, tool, pow, P.cam.position, _dir, reach)) return; }
+    if (G.Demo && (!tg || tg.t > 1.2) && (tool === 'piccone' || tool === 'ascia' || G.creative())) { P.lookDir(_dir); const reach = tg ? tg.t : 4; if (G.Demo.hit(P, tool, pow, P.cam.position, _dir, reach)) return 0.9; }
     if (!tg) return;
-    if (tg.kind === 'res') hitResource(tg.res, tool, pow);
+    if (tg.kind === 'res') { const k = tg.res.type; hitResource(tg.res, tool, pow); return k === 'rock' || k === 'cliff' ? 1 : k === 'tree' || k === 'wood' ? 0.8 : 0; }
     else if (tg.kind === 'remote') { G.Net.hit(tg.remote, Math.round(melee * 4)); swordXP(); }
     else if (tg.kind === 'animal') { G.Entities.hit(tg.ent, melee, P); swordXP(); if (G.Audio && W.dmg) G.Audio.hit('soft'); }
     else if (tg.kind === 'npc') { G.UI.toast(`${tg.npc.def.name}: «Ehi! Metti giù quell’arma!»`); }
@@ -598,14 +610,15 @@
         if (p.gen) { G.state.removed.add('gp:' + p.id); if (G.Net && G.Net.on) G.Net.send({ t: 'rm', id: 'gp:' + p.id }); }
         G.Build.remove(p); P._popPos = { x: p.x, y: p.y + 0.3, z: p.z }; P.give(p.t, 1); P._popPos = null; G.saveSoon();
       }
+      return 0.8;
     }
-  };
+  }
   // schegge nel punto colpito: sull'albero l'ascia entra di fianco, quindi i trucioli saltano dal lato del colpo
   const _hp = new V3(), _ho = new V3();
   function schegge(tipo, t, o) {
     P.lookDir(_ho); _hp.copy(P.cam.position).addScaledVector(_ho, Math.max(0.4, t - 0.04)); _ho.multiplyScalar(-1); _ho.y = Math.max(_ho.y, 0) + 0.15;
     if (o && o.res) { const r = o.res, a = Math.atan2(P.pos.x - r.x, P.pos.z - r.z) + (o.lato ? 0.75 : 0), R = r.r * 0.95; _hp.x = r.x + Math.sin(a) * R; _hp.z = r.z + Math.cos(a) * R; _hp.y = G.clamp(_hp.y, r.y + 0.25, r.y + 2.4); _ho.set(Math.sin(a + 0.35), 0.2, Math.cos(a + 0.35)); }
-    G.Schegge.colpo(tipo, _hp, _ho, Object.assign({ dopo: 0.09 }, o));
+    G.Schegge.colpo(tipo, _hp, _ho, Object.assign({ dopo: G.Gesti.di(P.held() && P.held().id) ? 0 : 0.09 }, o));
   }
   function hitResource(res, tool, pow) {
     P._popPos = { x: res.x, y: res.y + Math.min(1.0, (res.height || 1) * 0.4), z: res.z };
@@ -613,18 +626,25 @@
   }
   function hitResource0(res, tool, pow) {
     pow = pow || 1;
-    const hp = (n) => {
+    const hp = (n, noCrepe) => {
       if (res.hp0 === undefined) res.hp0 = res.hp;
       res.hp -= G.creative() ? 999 : n;
       const t = P.target && P.target.t !== undefined ? P.target.t : 2; const hpPos = P.cam.position.clone().addScaledVector(P.lookDir(_o), t);
-      if (res.hp > 0) Crack.hit(res, hpPos, 1 - res.hp / res.hp0, res.type === 'tree' ? Math.min(0.75, res.r * 1.7 + 0.12) : Math.min(1.5, (res.size || 0.6) * 1.3 + 0.2)); else Crack.clear();
+      if (noCrepe) Crack.clear(); else if (res.hp > 0) Crack.hit(res, hpPos, 1 - res.hp / res.hp0, res.type === 'tree' ? Math.min(0.75, res.r * 1.7 + 0.12) : Math.min(1.5, (res.size || 0.6) * 1.3 + 0.2)); else Crack.clear();
       return res.hp <= 0;
     };
     const hitPos = new V3(res.x, res.y + Math.min(1.2, res.height * 0.5), res.z);
     if (res.type === 'tree') {
-      { const ax = tool === 'ascia', o = { res, lato: ax, corteccia: G.Schegge.cortecciaDi(res), n: ax ? 1 : 0.4 }; schegge('legno', 0, o); if (res.hp <= (ax ? 1.8 * pow : 0.5) || G.creative()) schegge('legno', 0, Object.assign({ rotto: true, dopo: 0.16 }, o)); }
+      const ax = tool === 'ascia', dmg = ax ? 1.8 * pow : 0.5, fine = res.hp <= dmg || G.creative(), cort = G.Schegge.cortecciaDi(res); let pt = null;
+      if (ax) { // l'ascia entra di fianco e apre una tacca vera, che si allarga a ogni colpo
+        const d = P.lookDir(_o), tt = P.target && P.target.t !== undefined ? P.target.t : 1.5;
+        pt = G.Tacche.colpo(res, Math.atan2(P.pos.x - res.x, P.pos.z - res.z) + 0.75, P.cam.position.y + d.y * tt - 0.03, fine ? 0.9 : 1 - (res.hp - dmg) / (res.hp0 || res.hp));
+      }
+      if (pt) { G.Schegge.colpo('legno', pt.p, pt.out, { corteccia: cort, n: 1.25 }); if (fine) G.Schegge.colpo('legno', pt.p, pt.out, { corteccia: cort, rotto: true, dopo: 0.06 }); }
+      else { const o = { res, lato: ax, corteccia: cort, n: ax ? 1 : 0.4 }; schegge('legno', 0, o); if (fine) schegge('legno', 0, Object.assign({ rotto: true, dopo: 0.06 }, o)); }
+      if (ax && !fine && res.sub !== 'palm' && res.sub !== 'secco') G.Schegge.colpo('foglie', new V3(res.x + (Math.random() - 0.5) * 2.4, res.y + Math.min(4.5, res.height * 0.6), res.z + (Math.random() - 0.5) * 2.4), new V3(0, -0.2, 0), { n: 0.6, picc: 0.5, col: [0.16, 0.28, 0.07] });
       if (G.Audio) G.Audio.hit('wood');
-      if (hp(tool === 'ascia' ? 1.8 * pow : 0.5)) fellTree(res);
+      if (hp(dmg, !!pt)) fellTree(res);
       else if (tool !== 'ascia' && res.hp < 4 && !res.warned) { res.warned = true; G.UI.toast('Con un’ascia faresti molto prima'); }
     } else if (res.type === 'rock') {
       // le pietre grosse e le vene di minerale si rompono solo col piccone
@@ -651,7 +671,7 @@
     } else if (res.type === 'shell') { G.World.removeResource(res); P.give('conchiglia', 1); }
     else if (res.type === 'wood') {
       // tronchi caduti, ceppi e legni portati dal mare
-      G.FX.burst(hitPos.x, res.y + 0.4, hitPos.z, [0.62, 0.5, 0.36], 7, 2);
+      schegge('legno', P.target && P.target.t !== undefined ? P.target.t : 2, { corteccia: [0.24, 0.17, 0.11], n: tool === 'ascia' ? 1 : 0.5 });
       if (G.Audio) G.Audio.hit('wood');
       if (res.sub === 'drift') { G.World.removeResource(res); P.give('bastone', 2); if (Math.random() < 0.5) P.give('tronco', 1); }
       else if (hp(tool === 'ascia' ? 1.5 * pow : 0.5)) { G.World.removeResource(res); P.give('tronco', res.sub === 'log' ? 3 : 1); if (res.sub === 'log' && Math.random() < 0.4) P.give('funghi', 1); G.FX.burst(res.x, res.y + 0.4, res.z, [0.62, 0.5, 0.36], 16, 2.5); }
@@ -667,7 +687,22 @@
     }
   }
   function fellTree(res) {
-    G.World.removeResource(res);
+    const perno = G.Tacche.cade(res); G.World.removeResource(res);
+    if (perno) { // si spezza sulla tacca: la parte sopra cade dall'altra parte, il ceppo resta qualche secondo
+      const away = Math.atan2(res.x - P.pos.x, res.z - P.pos.z), ax = new V3(Math.cos(away), 0, -Math.sin(away)), h = perno.position.y - res.y, fin = Math.PI / 2 + Math.atan2(h, res.height) * 0.9 - 0.04;
+      G.anims.push({ t: 0, dur: 2.2, fn(k, done) {
+        perno.quaternion.setFromAxisAngle(ax, Math.pow(k, 2.4) * fin);
+        if (done) { const L = res.height; for (const f of [0.35, 0.6, 0.85]) G.Schegge.colpo('foglie', new V3(res.x + Math.sin(away) * L * f, res.y + 0.5, res.z + Math.cos(away) * L * f), new V3(0, 1, 0), { n: 1.3, col: [0.14, 0.27, 0.07] }); G.scene.remove(perno); G.Tacche.libera(perno); if (G.Audio) G.Audio.thud(); }
+      } });
+    } else cadeIntero(res);
+    if (G.Audio) G.Audio.creak();
+    const logs = res.sub === 'gigante' ? 7 : res.sub === 'pine' ? 4 : res.sub === 'secco' ? 1 : 3;
+    P.give('tronco', logs + ((Math.random() * 2) | 0));
+    P.give('bastone', 1 + ((Math.random() * 2) | 0));
+    if (res.sub === 'palm') P.give('cocco', 1 + ((Math.random() * 3) | 0));
+    else if (res.sub !== 'secco') P.give('foglie', 2 + ((Math.random() * 3) | 0));
+  }
+  function cadeIntero(res) {
     const info = G.World.treeInfo[res.kind];
     const grp = new THREE.Group();
     if (info.scanMat) { const m1 = new THREE.Mesh(info.trunk, info.scanMat); m1.castShadow = true; grp.add(m1); }
@@ -686,12 +721,6 @@
       pivot.rotation.set(0, 0, 0); pivot.rotateY(away); pivot.rotateX(a);
       if (done) { G.Schegge.colpo('foglie', new V3(res.x + Math.sin(away) * res.height * 0.5, res.y + 0.5, res.z + Math.cos(away) * res.height * 0.5), new V3(0, 1, 0), { n: 2.4, col: [0.14, 0.27, 0.07] }); G.scene.remove(pivot); if (G.Audio) G.Audio.thud(); }
     } });
-    if (G.Audio) G.Audio.creak();
-    const logs = res.sub === 'gigante' ? 7 : res.sub === 'pine' ? 4 : res.sub === 'secco' ? 1 : 3;
-    P.give('tronco', logs + ((Math.random() * 2) | 0));
-    P.give('bastone', 1 + ((Math.random() * 2) | 0));
-    if (res.sub === 'palm') P.give('cocco', 1 + ((Math.random() * 3) | 0));
-    else if (res.sub !== 'secco') P.give('foglie', 2 + ((Math.random() * 3) | 0));
   }
 
   /* ---------------- AZIONE SECONDARIA (usare) ---------------- */

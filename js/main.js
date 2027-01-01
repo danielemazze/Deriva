@@ -303,7 +303,7 @@
     if (G.Sea && G.Sea.station) G.Sea.stationLeave(null); if (G.Stealth) G.Stealth.reset();
     G.state = { removed: new Set(), chests: {}, ops: [] }; G.voiceGlobal = false; G.keepInv = false; if (G.Drops) G.Drops.clear(); if (G.Sea) G.Sea.clear(); if (G.Caves && G.Caves.resetHidden) G.Caves.resetHidden();
     if (G.POI) G.POI.reset();
-    if (G.Prato) G.Prato.clear(); if (G.Campi) G.Campi.clear(); G.Schegge.clear(); G.Foglie.clear(); G.Mosso.reset();
+    if (G.Prato) G.Prato.clear(); if (G.Campi) G.Campi.clear(); G.Schegge.clear(); G.Tacche.clear(); G.Foglie.clear(); G.Mosso.reset();
     if (G.Structures && G.Structures.group) G.Structures.clear();
     if (G.MapUI) G.MapUI.reset();
     if (G.Combat) G.Combat.clear();

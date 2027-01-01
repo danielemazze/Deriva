@@ -531,7 +531,7 @@
   FX.bubble = function (x, y, z) { if (FX.bubbles.length < 200) FX.bubbles.push({ p: new V3(x, y, z), life: 4, s: 0.5 + Math.random() * 1.2, ph: Math.random() * 6 }); };
   const _mm = new THREE.Matrix4(), _qq = new THREE.Quaternion(), _ee = new THREE.Euler(), _ss = new V3();
   FX.update = function (dt, player, t) {
-    G.Schegge.update(dt);
+    G.Schegge.update(dt); G.Tacche.update(dt);
     let i = 0; const arr = FX.mesh.instanceMatrix.array, carr = FX.mesh.instanceColor.array;
     for (let k = FX.parts.length - 1; k >= 0; k--) {
       const p = FX.parts[k];

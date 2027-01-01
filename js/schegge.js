@@ -48,7 +48,7 @@
       for (let i = 0; i < n * 2.8; i++) getta(2, p, out, R(1.5, 3.8) * F, o.minerale && Math.random() < 0.4 ? o.minerale : col, R(0.007, 0.022) * (Math.random() < 0.16 ? 2.4 : 1) * (o.rotto ? 1.6 : 1));
       sbuffo(p, out, Math.round((o.rotto ? 14 : 6) * low), [col[0] * 0.8 + 0.12, col[1] * 0.8 + 0.09, col[2] * 0.8 + 0.055], 0.15, o.rotto ? 1.9 : 1.1);
       if (o.ferro && G.Part && G.settings.fx !== false) for (let i = 0; i < 9 * low; i++) G.Part.add({ k: 2, x: p.x, y: p.y, z: p.z, vx: out.x * R(0.5, 3) + R(-1.8, 1.8), vy: out.y * 2 + R(-0.4, 2.4), vz: out.z * R(0.5, 3) + R(-1.8, 1.8), life: R(0.12, 0.38), s0: R(0.006, 0.013), s1: 0.002, c: [9, 4.2, 1.1], a: 1, g: 8 });
-    } else for (let i = 0; i < n; i++) getta(1, p, out, R(1, 2.6), o.col || [0.16, 0.30, 0.08], R(0.03, 0.07), R(1.2, 2.4));
+    } else for (let i = 0; i < n; i++) getta(1, p, out, R(1, 2.6), o.col || [0.16, 0.30, 0.08], R(0.03, 0.07) * (o.picc || 1), R(1.2, 2.4));
   }
   SC.minerale = (id) => MIN[id];
   const _m = new THREE.Matrix4(), _s = new V3(), _q = new THREE.Quaternion();
