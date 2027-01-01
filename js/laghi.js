@@ -81,7 +81,7 @@
     if (!best) return;
     const w = Math.max(64, Math.round(G.rtSize[0] * 0.5)), h = Math.max(64, Math.round(G.rtSize[1] * 0.5));
     if (!rt || rt.width !== w || rt.height !== h) { if (rt) { rt.depthTexture.dispose(); rt.dispose(); } rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType }); rt.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); X.tMir.value = rt.texture; X.tMirD.value = rt.depthTexture; fr = 0; X.uMirY.value = -999; }
-    X.uMirK.value = 1; if (fr++ % 2 === 0 && X.uMirY.value === best.level) return; // a fotogrammi alterni, mai insieme alle ombre
+    X.uMirK.value = 1; if (fr++ % 3 && X.uMirY.value === best.level) return; // un fotogramma ogni tre: la matrice resta quella del riflesso, quindi non trema
     if (!vc) vc = new THREE.PerspectiveCamera();
     _r.set(best.x, best.level, best.z); _c.setFromMatrixPosition(cam.matrixWorld); _rot.extractRotation(cam.matrixWorld);
     _v.subVectors(_r, _c).reflect(_n).negate().add(_r); _l.set(0, 0, -1).applyMatrix4(_rot).add(_c); _t.subVectors(_r, _l).reflect(_n).negate().add(_r);

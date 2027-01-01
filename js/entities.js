@@ -159,10 +159,12 @@
   };
   // st = stato condiviso (vedi shared.js)
   // inclinazione sul terreno: davanti/dietro (beccheggio) e destra/sinistra (rollio), dalle quote sotto le zampe
+  // chi sta fermo non rifà i conti: l'inclinazione si ricalcola solo se si è spostato, girato, o una volta al secondo
   E.slope = function (st, sc) {
+    const q = st._sl, now = performance.now(); if (q && E.lean !== false && Math.abs(st.x - q[2]) + Math.abs(st.z - q[3]) < 0.12 && Math.abs(st.yaw - q[4]) < 0.06 && now - q[5] < 1000) return q;
     const L = 0.7 * sc, Wd = 0.35 * sc, fx = Math.sin(st.yaw), fz = Math.cos(st.yaw), gA = (x, z) => W().groundAt(x, z);
     const hF = gA(st.x + fx * L, st.z + fz * L), hB = gA(st.x - fx * L, st.z - fz * L), hR = gA(st.x + fz * Wd, st.z - fx * Wd), hL = gA(st.x - fz * Wd, st.z + fx * Wd);
-    return [G.clamp(-Math.atan2(hF - hB, 2 * L), -0.6, 0.6), G.clamp(Math.atan2(hR - hL, 2 * Wd) * 0.7, -0.35, 0.35)];
+    const r = [G.clamp(-Math.atan2(hF - hB, 2 * L), -0.6, 0.6), G.clamp(Math.atan2(hR - hL, 2 * Wd) * 0.7, -0.35, 0.35), st.x, st.z, st.yaw, now]; Object.defineProperty(st, '_sl', { value: r, writable: true, configurable: true, enumerable: false }); return r;
   };
   E.addAnimal = function (st, ch, remote) {
     const m = buildAnimal(st.sp);
@@ -476,16 +478,23 @@
     // gli animali lontani si aggiornano meno spesso (a scatti invisibili da lontano)
     E._fr = (E._fr || 0) + 1;
     G.petCtx = G.Pets && !(G.Net && G.Net.on) ? G.Pets.ctx() : null;
-    const vis = G.lowQ && G.lowQ() ? 75 : 120;
+    const vis = G.lowQ && G.lowQ() ? 75 : 120, lean = E.lean !== false, cam = G.camera, m4 = cam.matrixWorld.elements, cx = cam.position.x, cz = cam.position.z, fl = Math.hypot(m4[8], m4[10]) || 1, fx = -m4[8] / fl, fz = -m4[10] / fl;
+    // fuori dalla vista (dietro o molto di lato) e senza ombra vicina: si aggiorna un fotogramma ogni quattro
+    const fuori = (x, z) => { const dx = x - cx, dz = z - cz; return dx * fx + dz * fz < -4 || Math.abs(dx * fz - dz * fx) > Math.max(6, (dx * fx + dz * fz) * 2.6 + 6); };
     for (const a of E.list) {
       if (a.kind === 'animal') {
         const d = Math.hypot(a.pos.x - player.pos.x, a.pos.z - player.pos.z);
-        a.root.visible = d < vis; if (d < vis) G.LOD.parts(a, d);
+        a.root.visible = d < vis; if (d < vis) G.LOD.parts(a, d); let fatto = false;
         const wantSh = d < 26;
-        if (a._sh !== wantSh) { a._sh = wantSh; a.root.traverse((o) => { if (o.isMesh) o.castShadow = wantSh; }); }
-        if (d < 45) { updateAnimal(a, dt + (a._acc || 0), player); a._acc = 0; }
-        else if (d < 120) { a._acc = (a._acc || 0) + dt; if (((E._fr + (a.id ? a.id.length : 0)) % 3 === 0) || a._acc > 0.2) { updateAnimal(a, Math.min(0.15, a._acc), player); a._acc = 0; } }
-      } else if (a.kind === 'seaturtle') updateSeaTurtle(a, dt, G.clock);
+        if (a._sh !== wantSh) { a._sh = wantSh; a.root.userData.noSh = !wantSh; a.root.traverse((o) => { if (o.isMesh) o.castShadow = wantSh; }); }
+        if (d < 45 && !(lean && d > 27 && Math.abs(m4[9]) < 0.9 && (E._fr + (a._n4 = a._n4 || ((Math.random() * 4) | 0) + 1)) % 4 && (a._acc || 0) < 0.12 && fuori(a.pos.x, a.pos.z))) { updateAnimal(a, Math.min(0.2, dt + (a._acc || 0)), player); a._acc = 0; fatto = true; }
+        else if (d < 45) a._acc = (a._acc || 0) + dt;
+        else if (d < 120) { a._acc = (a._acc || 0) + dt; if (((E._fr + (a.id ? a.id.length : 0)) % 3 === 0) || a._acc > 0.2) { updateAnimal(a, Math.min(0.15, a._acc), player); a._acc = 0; fatto = true; } }
+        a.root.matrixWorldAutoUpdate = fatto || !lean; // le ossa di chi non si è mosso restano com'erano
+      } else if (a.kind === 'seaturtle') {
+        const d = Math.hypot(a.root.position.x - player.pos.x, a.root.position.z - player.pos.z), v = a.root.visible = !lean || d < 95 || !a._ok, f = v && (d < 40 || !lean || (E._fr + (a._n4 = a._n4 || ((Math.random() * 3) | 0) + 1)) % 3 === 0);
+        if (f || (E._fr + (a._n4 || 0)) % 20 === 0) { updateSeaTurtle(a, dt, G.clock); a._ok = true; } a.root.matrixWorldAutoUpdate = f || !lean;
+      }
     }
     updateFish(dt, player, t);
     updateBirds(dt, player, t);

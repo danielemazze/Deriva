@@ -1,17 +1,17 @@
 {
- "v": "1.28.2",
- "name": "Più leggero",
+ "v": "1.28.3",
+ "name": "Ombre leggere",
  "exe": "1.21.1",
  "date": "1 gennaio 2027",
- "sum": "Dettaglio a distanza: circa metà dei triangoli, con la stessa immagine.",
+ "sum": "Ombre, animali e riflessi costano molto meno, con la stessa immagine.",
  "items": [
-  "Dettaglio a distanza (LOD): quello che è lontano si disegna con meno triangoli. Vicino a te non cambia niente.",
-  "Prato e fiori hanno più livelli di dettaglio; rocce, ciuffi, felci, bacche, sassolini, tronchi e coralli ne hanno tre, scelti in base a distanza e grandezza.",
-  "Alberi lontani raggruppati, terreno con un terzo livello per le montagne, mare calcolato solo dove lo guardi, animali lontani senza i particolari che non si vedrebbero.",
-  "Si può spegnere da Impostazioni, Grafica. Il pulsante «Confronta gli FPS» misura il gioco senza e con il LOD sul tuo computer."
+  "Le ombre di alberi, rocce, terreno e case si preparano un pezzo per volta e poi si riusano: prima la mappa intera si rifaceva un fotogramma sì e uno no.",
+  "Il processore fa circa la metà del lavoro: gli animali fermi, lontani o alle tue spalle non rifanno i conti a ogni fotogramma, e lo stesso vale per foglie e scavi.",
+  "Quello che è coperto da altro non si colora due volte: terreno e cielo si disegnano per ultimi.",
+  "Nuova prova delle prestazioni in Impostazioni, Grafica: confronta gli FPS con quelli di prima e dice quanto pesa ogni cosa sul tuo computer."
  ],
- "hero": "foto/hero_1.28.2.jpg",
+ "hero": "foto/hero_1.28.3.jpg",
  "foto": [
-  "foto/lod_1282.jpg"
+  "foto/ombre_1283.jpg"
  ]
 }

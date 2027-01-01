@@ -35,6 +35,13 @@ montagne con la neve. Il nome del bioma è accanto all'orologio.
 Nota: i biomi cambiano la forma del mondo, quindi un mondo creato con la
 versione precedente avrà isole diverse da come le ricordavi.
 
+NOVITÀ DELLA 1.28.3 «Ombre leggere»
+- Ombre, animali, foglie e riflessi dei laghi costano molto meno, con la
+  stessa immagine.
+- «Prova le prestazioni» (Impostazioni, Grafica, oppure /confronto in
+  chat): FPS di adesso e di prima, lavoro di processore e scheda video, e
+  quanto pesa ogni cosa. Dura circa 20 secondi, il risultato si copia.
+
 NOVITÀ DELLA 1.28.2 «Più leggero»
 - Dettaglio a distanza (LOD): quello che è lontano si disegna con meno
   triangoli. Vale per prato, fiori, alberi, cespugli, rocce, terreno,

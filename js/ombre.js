@@ -33,6 +33,62 @@
     if (row < N) { const t0 = performance.now(); while (row < N && performance.now() - t0 < (u.w ? 1.2 : 30)) { for (let i = 0; i < N; i++) D[row * N + i] = hC(wx + i, wz + row); row++; } if (row < N) return; H.set(D); ox = wx; oz = wz; dirty = true; }
     const d = S.lightDir || S.sun; if (dirty || Math.abs(d.x - sx) + Math.abs(d.y - sy) + Math.abs(d.z - sz) > 0.006) { dirty = false; sx = d.x; sy = d.y; sz = d.z; sweep(d); u.set(ox * CS, oz * CS, CS, 1); }
   };
+  /* ---------------- mappa delle ombre a pezzi ----------------
+     Ridisegnare tutta la mappa costava quanto disegnare la scena. Alberi, rocce, terreno e case non si muovono:
+     la loro ombra si prepara poco per volta (PARTI fotogrammi) in una mappa di riserva, poi si copia.
+     Sopra si disegna solo ciò che si muove: persone, animali, barche, porte, alberi che cadono. */
+  const PARTI = 6, V3 = THREE.Vector3;
+  OM.cache = function (R, sun, full) {
+    const sm = R.shadowMap, gl = R.getContext(), sc0 = { visible: true, layers: { test: () => false }, children: [] };
+    const mk = () => { const l = new THREE.DirectionalLight(0xffffff, 1); l.castShadow = true; return l; };
+    const B = mk(), F = mk(), C = mk(); // in preparazione, pronta, composta
+    let size = 0, step = 0, parts = [], dynN = [], dyn = [], ok = false, fr = 0, cyc = 0; const p0 = new V3(), T = (OM.stat = { fissi: 0, mobili: 0, pieni: 0 });
+    const rt = (n) => new THREE.WebGLRenderTarget(n, n, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+    const place = (l, from) => { l.position.copy(from.position); l.target.position.copy(from.target.position); l.updateMatrixWorld(); l.target.updateMatrixWorld(); };
+    const noop = () => {};
+    function draw(l, list, clear, cam) { sc0.children = list; const c = R.clear; if (!clear) R.clear = noop; sm.needsUpdate = true; try { full([l], sc0, cam); } finally { R.clear = c; } }
+    function setup(n) {
+      for (const l of [B, F, C]) { if (l.shadow.map && l !== C) l.shadow.map.dispose(); l.shadow.mapSize.set(n, n); const a = l.shadow.camera, b = sun.shadow.camera; a.left = b.left; a.right = b.right; a.top = b.top; a.bottom = b.bottom; a.near = b.near; a.far = b.far; a.updateProjectionMatrix(); l.shadow.map = l === C && sun.shadow.map ? sun.shadow.map : rt(n); }
+      sun.shadow.map = C.shadow.map; size = n; ok = false; step = 0;
+    }
+    const sig = (o) => { const e = o.matrixWorld.elements; let s = e[12] * 1.13 + e[13] * 7.7 + e[14] * 3.1 + e[0] * 11 + e[5] * 13 + e[10] * 17 + e[8] * 19 + e[1] * 23 + o.geometry.id * 0.01; if (o.isInstancedMesh) s += o.count * 0.37 + o.instanceMatrix.version * 1.7; return s; };
+    function begin(scene, cam) { // elenco di chi fa ombra: fermi (divisi in parti) e mobili
+      place(B, sun); p0.copy(sun.target.position); B.shadow.updateMatrices(B); const fu = B.shadow.getFrustum(), G1 = new Map(); dynN = []; cyc++; let tot = 0; T.fissi = 0;
+      const walk = (o) => {
+        if (!o.visible || o.userData.noSh) return;
+        if (o.castShadow && o.isMesh && o.layers.test(cam.layers) && !(o.isInstancedMesh && !o.count) && (!o.frustumCulled || fu.intersectsObject(o))) {
+          const ck = o.userData.ck; let st = !!ck; if (!st && !o.isSkinnedMesh) { const s = sig(o); st = o._shS === s && o._shC === cyc - 1; o._shS = s; o._shC = cyc; }
+          if (!st) dynN.push(o); else { const g = o.userData.shG || o.geometry, k = ck || o.uuid, w = 2500 + (g.index ? g.index.count : g.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1); let q = G1.get(k); if (!q) G1.set(k, (q = [0, []])); q[0] += w; q[1].push(o); tot += w; T.fissi++; }
+        }
+        const c = o.children; for (let i = 0; i < c.length; i++) walk(c[i]);
+      };
+      const c = scene.children; for (let i = 0; i < c.length; i++) walk(c[i]);
+      // parti di peso simile; i pezzi dello stesso riquadro restano insieme (così nessun albero si perde cambiando dettaglio)
+      parts = Array.from({ length: PARTI }, () => [0, []]); for (const q of [...G1.values()].sort((a, b) => b[0] - a[0])) { let m = parts[0]; for (const a of parts) if (a[0] < m[0]) m = a; m[0] += q[0]; for (const o of q[1]) m[1].push(o); }
+      T.mobili = dynN.length;
+    }
+    const fb = (t) => R.properties.get(t).__webglFramebuffer;
+    function compose(cam) { // copia dei fermi + mobili sopra
+      const a = F.shadow.map, b = C.shadow.map, was = R.getRenderTarget(); if (!fb(b)) { R.setRenderTarget(b); R.clear(); }
+      R.setRenderTarget(null); R.state.bindFramebuffer(gl.READ_FRAMEBUFFER, fb(a)); R.state.bindFramebuffer(gl.DRAW_FRAMEBUFFER, fb(b)); R.state.setScissorTest(false); R.state.buffers.depth.setMask(true); R.state.buffers.color.setMask(true);
+      gl.blitFramebuffer(0, 0, size, size, 0, 0, size, size, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST); R.state.bindFramebuffer(gl.READ_FRAMEBUFFER, null); R.setRenderTarget(was);
+      place(C, F); draw(C, dyn, false, cam); sun.shadow.matrix.copy(C.shadow.matrix);
+    }
+    const run = function (scene, cam) { // una volta per fotogramma
+      const n = sun.shadow.mapSize.x; if (n !== size || !sun.shadow.map || sun.shadow.map !== C.shadow.map || B.shadow.camera.right !== sun.shadow.camera.right) setup(n);
+      fr++; const jump = !ok || p0.distanceTo(sun.target.position) > 14;
+      if (jump) { step = 0; T.pieni++; }
+      const todo = jump ? PARTI : 1;
+      for (let i = 0; i < todo; i++) { if (step >= PARTI) break; if (!step) begin(scene, cam); draw(B, parts[step][1], !step, cam); step++; }
+      if (jump || fr % 2 === 0) {
+        if (step >= PARTI) { const m = F.shadow.map; F.shadow.map = B.shadow.map; B.shadow.map = m; place(F, B); dyn = dynN; step = 0; ok = true; }
+        compose(cam);
+      }
+      sm.needsUpdate = false;
+    };
+    run.via = () => { for (const l of [B, F]) if (l.shadow.map) { l.shadow.map.dispose(); l.shadow.map = null; } };
+    return run;
+  };
   // ombre vicine: la sfumatura cresce con la distanza tra chi fa ombra e chi la riceve
   OM.pcss = function () {
     const C = THREE.ShaderChunk, k = 'shadowmap_pars_fragment', s = C[k], i = s.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )'), j = s.indexOf('#elif defined( SHADOWMAP_TYPE_VSM )', i); if (i < 0 || j < 0) return false;

@@ -305,7 +305,8 @@
   // si ricostruiscono prima le celle vicine, poche per fotogramma (le grotte sono grandi: niente scatti)
   let job = null; // cella in lavorazione: { k, it }
   D.update = function () {
-    if (D.dirty.size || job) {
+    if (job || (D.dirty.size && (D.dirty.size !== D._ws || (D._wt = (D._wt || 0) + 1) > 20))) {
+      D._wt = 0; D._ws = -1;
       const P = G.Player, px = P.pos.x / CELL, pz = P.pos.z / CELL, t0 = performance.now();
       if (job && D.dirty.has(job.k)) job = null; // è cambiata nel frattempo: si ricomincia
       const near = (k) => { const [a, b] = k.split(',').map(Number); return Math.hypot(a + 0.5 - px, b + 0.5 - pz) * CELL; };
@@ -319,7 +320,7 @@
             if (d > 52) { const l = D.cells.get(k); if (l && l.every((i) => D.list[i].hid)) continue; } // caverne chiuse lontane: non si vedono
             D.dirty.delete(k); job = { k, it: buildCell(k) };
           }
-          if (!job) break;
+          if (!job) { D._ws = D.dirty.size; break; }
         }
         lim = !G.started ? 400 : near(job.k) < CELL * 1.3 ? 9 : 3.5; // sotto i piedi serve subito
         while (!job.it.next().done) if (performance.now() - t0 > lim) break;

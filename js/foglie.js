@@ -58,7 +58,8 @@
         const d = _vr.dot(_n), kp = 13, kt = 3.0; let h = Math.min(dt, 0.05);
         o.v.x -= (kp * d * _n.x + kt * (_vr.x - d * _n.x)) * h; o.v.y -= (9.8 + kp * d * _n.y + kt * (_vr.y - d * _n.y)) * h; o.v.z -= (kp * d * _n.z + kt * (_vr.z - d * _n.z)) * h;
         o.p.addScaledVector(o.v, h);
-        const g = Math.max(G.World.groundAt(o.p.x, o.p.z), G.SEA - 0.02), lk = G.lakeLevelAt ? G.lakeLevelAt(o.p.x, o.p.z) : null, y = lk !== null && lk !== undefined ? Math.max(g, lk) : g;
+        if (o.gt === undefined || --o.gt < 0) { o.gt = o.p.y - (o.gy || 0) < 1 ? 1 : 6; o.gy = Math.max(G.World.groundAt(o.p.x, o.p.z), G.SEA - 0.02); o.lk = G.lakeLevelAt ? G.lakeLevelAt(o.p.x, o.p.z) : null; }
+        const g = o.gy, lk = o.lk, y = lk !== null && lk !== undefined ? Math.max(g, lk) : g;
         if (o.p.y < y + 0.02) { o.p.y = y + 0.015; o.giu = 0; o.acqua = y > g + 0.02 || g <= G.SEA; const N = o.acqua ? [0, 1, 0] : G.normalAt ? G.normalAt(o.p.x, o.p.z) : [0, 1, 0]; o.q1 = new THREE.Quaternion().setFromUnitVectors(UP, _n.set(N[0], N[1], N[2]).normalize()).multiply(_q.setFromEuler(_e.set(R(-0.12, 0.12), o.yaw, R(-0.12, 0.12)))); }
         else if (o.t > 25) { L.splice(i, 1); continue; }
       } else {

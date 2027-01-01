@@ -43,10 +43,15 @@
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
   // le chiome proiettano l'ombra con metà delle foglie (un po' più grandi): nella mappa le foglie sovrapposte erano il costo più alto
-  { const sm = renderer.shadowMap, base = sm.render; sm.render = function (l, sc, cam) {
-    if (!sm.needsUpdate && !sm.autoUpdate) return base.call(sm, l, sc, cam);
+  let shCache = null;
+  { const sm = renderer.shadowMap, base = sm.render, full = function (l, sc, cam) {
     const L = G.World && G.World.shadowSwap ? G.World.shadowSwap() : []; for (const m of L) { m.userData.g0 = m.geometry; m.geometry = m.userData.shG; }
     base.call(sm, l, sc, cam); for (const m of L) m.geometry = m.userData.g0;
+  }; sm.render = function (l, sc, cam) {
+    if (!sm.needsUpdate && !sm.autoUpdate) return base.call(sm, l, sc, cam);
+    if (!sm.enabled || sc !== G.scene || !l.length) return full(l, sc, cam);
+    if (G.settings.shcache === false) { if (shCache) { shCache.via(); shCache = null; if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } } return frameN % 2 ? undefined : full(l, sc, cam); }
+    (shCache = shCache || G.Ombre.cache(renderer, sun, full))(sc, cam); mark('ombre');
   }; }
   let frameN = 0;
   renderer.outputEncoding = THREE.sRGBEncoding;
@@ -598,18 +603,18 @@
     if (G.Prato) G.Prato.update(camera, P, dt);
     if (G.Atmo) G.Atmo.update(dt, P, S);
     if (G.noRender) return; // test: solo logica
+    if (G.preRender) G.preRender();
     const TPV = P._tp && !(G.Sea && G.Sea.station) ? P._tp : null; let eyeP = null, eyeR = null;
     if (TPV) { eyeP = camera.position.clone(); eyeR = camera.rotation.clone(); camera.position.set(TPV.x, TPV.y, TPV.z); camera.rotation.set(TPV.rx, TPV.ry, 0, 'YXZ'); }
-    camera.updateMatrixWorld(); _mt = performance.now();
+    camera.updateMatrixWorld(); _mt = performance.now(); if (G.gpuT) G.gpuT(null);
     gateLights();
     if (G.MAT && G.MAT.uDual) G.MAT.uDual.value = G.lowQ() ? 0 : 1;
     if (fixedDt === undefined) dynRes(dt);
-    // ombre: la mappa si ridisegna a fotogrammi alterni (la matrice resta quella della mappa, quindi non tremano)
-    frameN++;
-    if (frameN % 2 === 0) renderer.shadowMap.needsUpdate = true;
+    // ombre: la mappa si rifà un pezzo per fotogramma (js/ombre.js); la matrice resta quella della mappa, quindi non tremano
+    frameN++; renderer.shadowMap.needsUpdate = true;
     // 1) scena opaca → rtA (colore + profondità)
     renderer.setRenderTarget(rtA); renderer.setClearColor(0x000000, 1); renderer.clear();
-    renderer.render(scene, camera); mark('scene');
+    renderer.setOpaqueSort(G.settings.ordine === false ? null : G.LOD.sort(camera, sky)); renderer.render(scene, camera); mark('scene');
     // 2) copia + oceano → rtB
     if (G.Cascate) G.Cascate.share(sun, S, camera); G.Laghi.share(S, camera); G.Laghi.mirror(renderer, scene, camera, P);
     const wu = water.material.uniforms;
@@ -700,6 +705,7 @@
   };
   let _mt = 0; const _bwM = [0, 0, 0, 0];
   function mark(k) {
+    if (G.gpuT) G.gpuT(k);
     if (!G.prof) return;
     const gl = renderer.getContext(); const rt = renderer.getRenderTarget(); if (rt && rt.texture.type === THREE.HalfFloatType) gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, new Float32Array(4)); else gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
     const n = performance.now(); (G.profLog = G.profLog || []).push(k + ':' + Math.round(n - _mt)); _mt = n;

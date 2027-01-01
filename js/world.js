@@ -158,7 +158,7 @@
       }
       return g; }, g = wrap(src, wk);
       const im = new THREE.InstancedMesh(g, (lod === 1 && p.mat1) || (lod === 2 && p.mat2) || p.mat, 16);
-      im.count = 0; im.frustumCulled = true; im.matrixAutoUpdate = false; // ferma: la posizione è nelle istanze
+      im.count = 0; im.frustumCulled = true; im.matrixAutoUpdate = false; im.userData.ck = cellKey.replace(/[nm]$/, ''); // ferma: la posizione è nelle istanze
       im.castShadow = !!p.shadow && (k.split ? lod < 2 : !lod); im.receiveShadow = true;
       if (p.mat.userData.depth) im.customDepthMaterial = p.mat.userData.depth;
       if (p.sh && im.castShadow) im.userData.shG = wrap(p.sh, wk + 'o');

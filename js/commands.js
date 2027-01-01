@@ -226,7 +226,7 @@
   const BIOMES = () => Object.keys(Cmd.BIOMES).filter((k) => !k.includes(' ')).map((k) => [k, 'bioma']);
   Cmd.GRAMMAR = {
     aiuto: { d: 'elenco dei comandi' },
-    confronto: { d: 'misura gli FPS senza e con il LOD' },
+    confronto: { d: 'prova le prestazioni: misura quanto pesa ogni cosa' },
     ora: { d: 'orario', sig: ['ora'], a: [() => L([['alba', '06:00'], ['mattina', '08:30'], ['mezzogiorno', '12:00'], ['pomeriggio', '15:30'], ['tramonto', '18:36'], ['sera', '20:30'], ['notte', '23:00'], ['mezzanotte', '00:00'], ['6', ''], ['12', ''], ['18', '']])] },
     meteo: { d: 'cambia il tempo', sig: ['tipo'], a: [() => L([['sereno', 'sole'], ['nuvoloso', 'nuvole'], ['pioggia', 'pioggia (neve al freddo)'], ['temporale', 'tuoni e fulmini'], ['tempesta', 'burrasca vera'], ['caldo', 'caldo torrido'], ['siccita', 'siccità'], ['auto', 'torna a cambiare da solo']])] },
     vento: { d: 'forza e direzione del vento', sig: ['0–10 o auto', 'direzione'], a: [() => L([['auto', 'cambia da solo']]).concat(nums(0, 10, 'forza')), () => L([['N', 'nord'], ['NE', ''], ['E', 'est'], ['SE', ''], ['S', 'sud'], ['SO', ''], ['O', 'ovest'], ['NO', '']])] },
@@ -298,7 +298,7 @@
     ['/meteo pioggia · temporale · tempesta · caldo · siccita · sereno · auto', 'meteo'],
     ['/vento 7 NE', 'forza 0–10 e direzione da cui soffia'],
     ['/vento auto', 'il vento torna a cambiare da solo'],
-    ['/confronto', 'misura gli FPS senza e con il LOD (dettaglio a distanza)'],
+    ['/confronto', 'prova le prestazioni: FPS, processore, scheda video e quanto pesa ogni cosa'],
     ['/luna piena · /luna 2', 'fase lunare'],
     ['/bioma deserto · foresta · pluviale · giungla · montagna · pianura · neve · vulcano', 'vai al bioma più vicino'],
     ['/villaggio [stile] · /villaggi', 'vai al villaggio più vicino · elenco sulla mappa'],

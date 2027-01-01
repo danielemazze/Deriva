@@ -63,6 +63,16 @@
     };
   };
 
+  /* ---------------- ordine di disegno ---------------- */
+  // prima ciò che è vicino, poi il terreno e per ultimo il cielo: i punti coperti da altro non si colorano due volte
+  let fr = 0, cx = 0, cy = 0, cz = 0, cielo = null, terra = null, prato = null;
+  const rank = (o) => {
+    if (o._of === fr) return; o._of = fr; const s = o.geometry.boundingSphere, e = o.matrixWorld.elements; let x = e[12], y = e[13], z = e[14]; if (s) { x += s.center.x; y += s.center.y; z += s.center.z; }
+    const d = (o._od = Math.hypot(x - cx, y - cy, z - cz)); o._ok = o === cielo ? 90 : o.renderOrder > 0 ? 50 + o.renderOrder : o.renderOrder < 0 ? 1 : o.parent === terra ? 40 : d < 48 ? 0 : d < 110 ? 2 : 3;
+  };
+  const ordina = (a, b) => { const A = a.object, B = b.object; rank(A); rank(B); return A._ok - B._ok || (A._ok === 40 ? A._od - B._od : a.material.id - b.material.id || A._od - B._od) || a.id - b.id; };
+  L.sort = function (cam, sky) { fr++; cx = cam.position.x; cy = cam.position.y; cz = cam.position.z; cielo = sky; terra = G.World.terrainGroup; return ordina; };
+
   /* ---------------- accendi, spegni, confronta ---------------- */
   L.refresh = function () {
     L.quality(); const W = G.World; if (!W || !W.kinds) return; if (W.quality) W.quality(); W._lodX = W._spX = W._teX = null;
@@ -71,7 +81,7 @@
   // fotogrammi fatti di fila, aspettando la scheda video: gli FPS non sono limitati dallo schermo
   const px = new Uint8Array(4);
   const wait = () => { const gl = G.renderer.getContext(); G.renderer.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
-  function batch(n) { const t0 = performance.now(); for (let i = 0; i < n; i++) G.frame(performance.now(), 1 / 60); wait(); return performance.now() - t0; }
+  const batch = (L.batch = function (n) { const t0 = performance.now(); for (let i = 0; i < n; i++) G.frame(performance.now(), 1 / 60); wait(); return performance.now() - t0; }); L.wait = wait;
   L.count = function () { const I = G.renderer.info, a = I.autoReset; I.autoReset = false; I.reset(); G.frame(performance.now(), 1 / 60); G.frame(performance.now(), 1 / 60); const r = [I.render.triangles / 2, I.render.calls / 2]; I.autoReset = a; return r; };
   // misura alternata (senza, con, senza, con…): così temperatura e altri programmi pesano uguale sui due casi
   L.compare = async function (say, rounds, per) {
@@ -86,18 +96,5 @@
     const med = (a) => { a = a.slice().sort((x, y) => x - y); return a[a.length >> 1]; }, ms = T.map(med);
     return { ms, fps: ms.map((m) => 1000 / m), tri: C.map((c) => c[0]), calls: C.map((c) => c[1]) };
   };
-  // prova dal gioco: qualche secondo fermo, poi il risultato
-  L.test = async function () {
-    if (L.busy || !G.started) return; G.UI.hideMenu(); const was = G.pauseLoop; G.pauseLoop = true; let el = document.getElementById('lodres'); if (el) el.remove();
-    el = document.createElement('div'); el.id = 'lodres'; el.style.cssText = 'position:fixed;left:50%;top:16%;transform:translateX(-50%);z-index:80;max-width:min(92vw,460px);padding:18px 22px;border-radius:14px;background:rgba(10,20,24,.92);color:#f2ead8;font:500 16px/1.5 Signika,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.5)'; el.textContent = 'Prova in corso, circa 10 secondi: non muoverti…'; document.body.appendChild(el);
-    await new Promise((r) => setTimeout(r, 120)); let r = null; try { r = await L.compare(); } catch (e) { console.error(e); } G.pauseLoop = was;
-    if (!r) { el.remove(); G.UI.toast('La prova non è riuscita: riprova da un altro punto', 'warn'); return; }
-    const S = G.settings, pc = (a, b) => `${b >= a ? '+' : '−'}${Math.abs(Math.round((b / a - 1) * 100))}%`, M = (v) => (v / 1e6).toFixed(2).replace('.', ','), lab = (G.PRESETS[S.preset] || { label: 'personalizzata' }).label;
-    const righe = [`Senza LOD: ${Math.round(r.fps[0])} FPS · ${M(r.tri[0])} milioni di triangoli · ${Math.round(r.calls[0])} disegni`, `Con LOD: ${Math.round(r.fps[1])} FPS · ${M(r.tri[1])} milioni di triangoli · ${Math.round(r.calls[1])} disegni`, `Differenza: ${pc(r.fps[0], r.fps[1])} FPS, ${pc(r.tri[0], r.tri[1])} triangoli`, `Qualità ${lab}, ${G.rtSize[0]}×${G.rtSize[1]}, ${G.gpuName || 'scheda sconosciuta'}`];
-    el.innerHTML = '<b style="font-size:19px">Confronto LOD</b>'; for (const t of righe) { const p = document.createElement('div'); p.style.marginTop = '6px'; p.textContent = t; el.appendChild(p); }
-    const note = document.createElement('small'); note.style.cssText = 'display:block;margin:10px 0 12px;opacity:.75'; note.textContent = 'FPS possibili della scheda, senza il limite dello schermo: nel gioco il contatore può fermarsi a 60.'; el.appendChild(note);
-    const b = (t, f) => { const x = document.createElement('button'); x.textContent = t; x.style.cssText = 'margin-right:10px;padding:8px 16px;border:0;border-radius:9px;background:#3da3a1;color:#08181a;font:600 15px Signika,sans-serif;cursor:pointer'; x.onclick = f; el.appendChild(x); return x; };
-    const c = b('Copia', () => { navigator.clipboard.writeText('Confronto LOD\n' + righe.join('\n')).then(() => (c.textContent = 'Copiato')).catch(() => {}); }); b('Chiudi', () => { el.remove(); if (G.requestLock && !G.isTouch) G.requestLock(); }); if (document.exitPointerLock) document.exitPointerLock();
-    return r;
-  };
+  L.test = () => G.Prova.test();
 })();
