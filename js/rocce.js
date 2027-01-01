@@ -184,9 +184,9 @@
     for (let f = 0; f < 4; f++) for (let v = 0; v < NV; v++) {
       const sh = shaper(f, 4200 + f * 100 + v * 7), k = f === 3 ? 1.35 : 1, g = [mesh(sh, Math.round(D[0] * k)), mesh(sh, Math.round(D[1] * k)), mesh(sh, D[2] + (f === 3 ? 1 : 0))], key = RC.key(f, v), inf = (RC.info[key] = study(g[0], 4200 + f * 100 + v)); for (const q of g) delete q.userData.nb; inf.fam = f;
       // lontano bastano due sagome per famiglia: molte meno chiamate alla scheda video
-      addKind(key, [{ geo: g[0], lod: g[1], lod2: g[2], mat: M[0], mat1: M[1], mat2: M[2], shadow: true }], { split: true, colors: true, fade: true, far: v < 2 ? [key, RC.key(f, v + 2), RC.key(f, v + 4)] : [], sib: RC.key(f, v % 2) });
+      addKind(key, [{ geo: g[0], lod: g[1], lod2: g[2], mat: M[0], mat1: M[1], mat2: M[2], shadow: true }], { split: true, colors: true, fade: true, far: v < 2 ? [key, RC.key(f, v + 2), RC.key(f, v + 4)] : [], sib: RC.key(f, v % 2), far1: v ? [] : [0, 1, 2, 3, 4, 5].map((u) => RC.key(f, u)), sib1: RC.key(f, 0) });
     }
-    for (let v = 0; v < NV; v++) addKind('pebbles' + v, [{ geo: gravel(5200 + v, low ? 0 : hi ? 2 : 1), mat: M[3], shadow: hi }], { near: 1, nearOnly: hi ? 44 : 28, colors: true, noFade: true });
+    for (let v = 0; v < NV; v++) addKind('pebbles' + v, [{ geo: gravel(5200 + v, low ? 0 : hi ? 2 : 1), lod: hi ? gravel(5200 + v, 1) : undefined, lod2: low ? undefined : gravel(5200 + v, 0), mat: M[3], shadow: hi }], { near: 1, nearOnly: hi ? 44 : 28, colors: true, noFade: true, nd: [7, 16] });
     RC.ms = performance.now() - t0;
   };
 

@@ -480,7 +480,7 @@
     for (const a of E.list) {
       if (a.kind === 'animal') {
         const d = Math.hypot(a.pos.x - player.pos.x, a.pos.z - player.pos.z);
-        a.root.visible = d < vis;
+        a.root.visible = d < vis; if (d < vis) G.LOD.parts(a, d);
         const wantSh = d < 26;
         if (a._sh !== wantSh) { a._sh = wantSh; a.root.traverse((o) => { if (o.isMesh) o.castShadow = wantSh; }); }
         if (d < 45) { updateAnimal(a, dt + (a._acc || 0), player); a._acc = 0; }

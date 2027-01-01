@@ -106,13 +106,14 @@
     const k = { key, parts, cells: new Map(), wraps: new Map(), opts: opts || {}, near: (opts && opts.near) || 0, count: 0 };
     k.hasLod = !k.near && parts.some((p) => p.lod || p.shadow);
     // "split": ogni oggetto sceglie il dettaglio in base alla propria distanza (vicino = pieno, poi medio, lontano = minimo)
+    // opts.nd (LOD, js/lod.js): [fin dove il modello pieno, fin dove il medio] in metri; opts.nd1: il medio non ha un terzo livello
     k.split = (!!(opts && opts.split) && parts.some((p) => p.lod)) || !!(opts && opts.nearOnly);
     W.kinds[key] = k;
     return k;
   }
   // distanza dal giocatore al bordo della cella
   function cellDist(cellKey) {
-    const [ix, iz] = cellKey.replace('n', '').split(':').map(Number), span = CELLC * G.CHUNK;
+    const [ix, iz] = cellKey.replace(/[nm]$/, '').split(':').map(Number), span = CELLC * G.CHUNK;
     const px = W.px || 0, pz = W.pz || 0;
     const dx = Math.max(ix * span - px, 0, px - (ix + 1) * span), dz = Math.max(iz * span - pz, 0, pz - (iz + 1) * span);
     return Math.hypot(dx, dz);
@@ -125,6 +126,7 @@
     const S = G.settings || {}, p = S.preset === 'custom' ? S.basePreset : S.preset, low = G.lowQ && G.lowQ();
     W.NEAR_D = p === 'minima' ? 10 : low ? 15 : p === 'ultra' ? 42 : p === 'alta' ? 32 : 22;
     W.LOD_DIST = p === 'minima' ? 55 : low ? 75 : p === 'ultra' ? 170 : p === 'alta' ? 140 : 110;
+    G.LOD.quality(); if (G.LOD.on()) { W.LOD_DIST *= 0.74; W.NEAR_D *= 0.72; }
   };
   function dropCell(k, cellKey) {
     const c = k.cells.get(cellKey); if (!c) return;
@@ -135,7 +137,7 @@
     let c = k.cells.get(cellKey);
     if (c && c.lod === lod) return c;
     if (c) dropCell(k, cellKey);
-    const [ix, iz] = cellKey.replace('n', '').split(':').map(Number);
+    const [ix, iz] = cellKey.replace(/[nm]$/, '').split(':').map(Number);
     const span = CELLC * G.CHUNK;
     const center = new THREE.Vector3((ix + 0.5) * span, 0, (iz + 0.5) * span);
     c = { meshes: [], cap: 16, lod };
@@ -185,8 +187,10 @@
     for (let v = 0; v < W.VAR.birch; v++) tree('birch' + v, M.oak(200 + v, true));
     G.Alberi.init(tree);
     for (let v = 0; v < W.VAR.palm; v++) tree('palm' + v, M.palm(400 + v));
+    { const by = {}; for (const key in W.treeInfo) { const m = /^(\D+)(\d+)$/.exec(key); if (m) (by[m[1]] = by[m[1]] || []).push(+m[2]); } for (const b in by) for (const v of by[b]) { const o = W.kinds[b + v].opts; o.far = v < 2 ? by[b].filter((u) => u % 2 === v).map((u) => b + u) : []; o.sib = b + (v % 2); } }
+    const thin = G.LOD.thin, weld = G.LOD.weld;
     for (let v = 0; v < 3; v++) { const b = M.bush(500 + v, false); addKind('bush' + v, [{ geo: b.leaves, mat: MAT.bushLeaves, shadow: true }], { near: 3, colors: true }); }
-    for (let v = 0; v < 2; v++) { const b = M.bush(600 + v, true); addKind('berry' + v, [{ geo: b.leaves, mat: MAT.bushLeaves, shadow: true }, { geo: b.props, mat: MAT.berries, plain: true }], { near: 3, colors: true }); }
+    for (let v = 0; v < 2; v++) { const b = M.bush(600 + v, true); addKind('berry' + v, [{ geo: b.leaves, mat: MAT.bushLeaves, shadow: true }, { geo: b.props, lod: weld(b.props, 0.05), lod2: thin(weld(b.props, 0.05), 3, 1.7), mat: MAT.berries, plain: true }], { near: 3, colors: true, split: true, nd: [12, 26] }); }
     const SC = G.SCAN;
     // modello scansionato normalizzato: lato orizzontale più lungo = "span" metri
     const scan = (name, span) => {
@@ -197,18 +201,18 @@
     W.scanned = !!SC;
     if (SC) {
       W.VAR.drift = 1; W.VAR.stump = 1;
-      const br = scan('ramo', 3.2); addKind('drift0', [{ geo: br.geo, lod: br.lod, lod2: br.lod2, mat: br.mat, shadow: true }], { near: 3, split: true });
-      const st = scan('radici', 1.5); addKind('stump0', [{ geo: st.geo, lod: st.lod, lod2: st.lod2, mat: st.mat, shadow: true }], { near: 3, split: true });
-      const ms = scan('muschio', 1.4); addKind('moss0', [{ geo: ms.geo, mat: ms.mat }], { near: 1, nearOnly: 26 });
+      const br = scan('ramo', 3.2); addKind('drift0', [{ geo: br.geo, lod: br.lod, lod2: br.lod2, mat: br.mat, shadow: true }], { near: 3, split: true, nd: [13, 34], old: 1 });
+      const st = scan('radici', 1.5); addKind('stump0', [{ geo: st.geo, lod: st.lod, lod2: st.lod2, mat: st.mat, shadow: true }], { near: 3, split: true, nd: [9, 26], old: 1 });
+      const ms = scan('muschio', 1.4); const m1 = thin(ms.geo, 3, 1.5); addKind('moss0', [{ geo: ms.geo, lod: m1, lod2: thin(ms.geo, 9, 2.2), mat: ms.mat }], { near: 1, nearOnly: 26, nd: [6, 14] });
       const fq = scan('faretra', 2.6);
       addKind('faretra0', [{ geo: fq.geo, lod: fq.lod, lod2: fq.lod2, mat: fq.mat, shadow: true }], { split: true });
       W.treeInfo.faretra0 = { trunk: fq.geo, scanMat: fq.mat, height: fq.size[1], radius: 0.3 };
     }
     // rocce, massi, ghiaia e vene di minerale: js/rocce.js
     G.Rocce.init(addKind);
-    for (let v = 0; v < 3; v++) addKind('fern' + v, [{ geo: M.fern(1000 + v), mat: MAT.fern, shadow: true }], { near: 2 });
-    for (let v = 0; v < 3; v++) addKind('trop' + v, [{ geo: M.tropical(1100 + v), mat: MAT.trop, shadow: true }], { near: 3 });
-    for (let v = 0; v < 4; v++) addKind('mush' + v, [{ geo: M.mushrooms(1200 + v), mat: MAT.mush }], { near: 1, nearOnly: 38 });
+    for (let v = 0; v < 3; v++) { const g = M.fern(1000 + v); addKind('fern' + v, [{ geo: g, lod: thin(g, 2, 1.3), lod2: thin(g, 3, 1.6), mat: MAT.fern, shadow: true }], { near: 2, split: true, nd: [20, 48] }); }
+    for (let v = 0; v < 3; v++) { const g = M.tropical(1100 + v); addKind('trop' + v, [{ geo: g, lod: thin(g, 2, 1.25), lod2: thin(g, 3, 1.5), mat: MAT.trop, shadow: true }], { near: 3, split: true, nd: [22, 55] }); }
+    for (let v = 0; v < 4; v++) { const g = M.mushrooms(1200 + v); addKind('mush' + v, [{ geo: g, lod: weld(g, 0.022), lod2: weld(g, 0.045), mat: MAT.mush }], { near: 1, nearOnly: 38, nd: [7, 16] }); }
     W.logInfo = [];
     for (let v = 0; v < 3; v++) { const l = M.log(1300 + v); W.logInfo.push(l); addKind('log' + v, [{ geo: l.geo, mat: MAT.oldWood, shadow: true }], { near: 3 }); }
     for (let v = 0; v < 2 && !SC; v++) addKind('stump' + v, [{ geo: M.stump(1400 + v), mat: MAT.oldWood, shadow: true }], { near: 3 });
@@ -219,7 +223,7 @@
     if (G.Prato) G.Prato.init();
     const UWN = G.lowQ() ? 1 : 2; // fondale: sulle schede integrate solo attorno al giocatore
     addKind('seagrass', [{ geo: M.cards(1.0, 0.9, 3, true), mat: MAT.seagrass }], { near: UWN, nearOnly: 62 });
-    for (let v = 0; v < 3; v++) addKind('cbranch' + v, [{ geo: M.coralBranch(800 + v), mat: MAT.coral }], { colors: true, near: UWN, nearOnly: 62 });
+    for (let v = 0; v < 3; v++) { const g = M.coralBranch(800 + v); addKind('cbranch' + v, [{ geo: g, lod: weld(g, 0.07), lod2: weld(g, 0.13), mat: MAT.coral }], { colors: true, near: UWN, nearOnly: 62, nd: [14, 34] }); }
     for (let v = 0; v < 2; v++) addKind('cbrain' + v, [{ geo: M.coralBrain(850 + v), mat: MAT.coral }], { colors: true, near: UWN, nearOnly: 62 });
     for (let v = 0; v < 2; v++) addKind('ctube' + v, [{ geo: M.coralTube(870 + v), mat: MAT.coral }], { colors: true, near: UWN, nearOnly: 62 });
     for (let v = 0; v < 2; v++) addKind('cfan' + v, [{ geo: M.coralFan(890 + v), mat: MAT.fan }], { colors: true, near: UWN, nearOnly: 62 });
@@ -253,14 +257,17 @@
     const key = N + ':' + lod; if (TIX[key]) return TIX[key];
     const V = N + 1, ix = [];
     if (!lod) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * V + i, b = a + 1, c = a + V, d = c + 1; ix.push(a, c, b, b, c, d); }
-    else for (let j = 0; j < N; j += 2) for (let i = 0; i < N; i += 2) {
-      const a = j * V + i, b = a + 2, c = a + 2 * V, d = c + 2;
-      if (i && j && i < N - 2 && j < N - 2) { ix.push(a, c, b, b, c, d); continue; }
-      const m = a + V + 1, r = [a]; if (!i) r.push(a + V); r.push(c); if (j >= N - 2) r.push(c + 1); r.push(d); if (i >= N - 2) r.push(b + V); r.push(b); if (!j) r.push(a + 1);
+    else { const s = lod > 1 ? 4 : 2; for (let j = 0; j < N; j += s) for (let i = 0; i < N; i += s) {
+      const a = j * V + i, b = a + s, c = a + s * V, d = c + s, L = !i, B = j + s >= N, R = i + s >= N, T = !j;
+      if (!L && !B && !R && !T) { ix.push(a, c, b, b, c, d); continue; }
+      // sul bordo del blocco i vertici restano tutti: un ventaglio dal centro
+      const m = a + (s >> 1) * (V + 1), r = []; for (let q = 0; q < s; q++) if (!q || L) r.push(a + q * V); for (let q = 0; q < s; q++) if (!q || B) r.push(c + q); for (let q = 0; q < s; q++) if (!q || R) r.push(d - q * V); for (let q = 0; q < s; q++) if (!q || T) r.push(b - q);
       for (let q = 0; q < r.length; q++) ix.push(m, r[q], r[(q + 1) % r.length]);
-    }
+    } }
     return (TIX[key] = new THREE.BufferAttribute(new Uint16Array(ix), 1));
   }
+  // 0 pieno, 1 un quarto, 2 un sedicesimo dei triangoli
+  const terrLod = (d) => (G.LOD.on() ? (d > W.LOD_DIST * 1.05 ? 2 : d > W.LOD_DIST * 0.5 ? 1 : 0) : d > W.LOD_DIST * 0.62 ? 1 : 0);
   const chDist = (ch, px, pz) => Math.hypot(Math.max(ch.cx * G.CHUNK - px, 0, px - (ch.cx + 1) * G.CHUNK), Math.max(ch.cz * G.CHUNK - pz, 0, pz - (ch.cz + 1) * G.CHUNK));
   function* buildTerrain(cx, cz) {
     const N = W.res(), step = G.CHUNK / N, x0 = cx * G.CHUNK, z0 = cz * G.CHUNK;
@@ -540,16 +547,29 @@
       im.count = n; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
     }
   }
+  const RK = (e) => (20 + e.s * 26) * G.LOD.k; // da qui una roccia di grandezza s usa il modello minimo
   // oggetti vicini al giocatore in pieno dettaglio, gli altri semplificati
   function rebuildSplit(k, cellKey, chunks) {
     const near = [], far = [], px = W.px || 0, pz = W.pz || 0, nd = k.opts.nearOnly || W.NEAR_D, nd2 = nd * nd;
     // nearOnly: oltre quella distanza l'oggetto non si disegna affatto (muschio: migliaia di triangoli l'uno)
     const farLevel = k.opts.nearOnly ? 1 : wantLod(k, cellKey);
+    const on = G.LOD.on();
+    if (k.opts.nd) { // tre livelli scelti da ogni oggetto secondo distanza e grandezza
+      const mid = [], K = G.LOD.k, a = k.opts.nd[0] * K, b = (k.opts.nd[1] || 1e9) * K, mx = k.opts.nearOnly || 1e9;
+      for (const ch of chunks) for (const e of ch.data[k.key]) { const d = Math.hypot(e.m[12] - px, e.m[14] - pz); if (d > mx && (on || k.opts.nearOnly)) continue; if (!on) { (k.opts.old && d > nd ? mid : near).push(e); continue; } const q = e.s || 1; (d < a * q ? near : d < b * q ? mid : far).push(e); }
+      fillCell(k, cellKey + 'n', near, 0); fillCell(k, cellKey + 'm', mid, 1); fillCell(k, cellKey, far, 2); return;
+    }
+    const FR = on && k.opts.far1 ? k.opts.far1 : k.opts.far;
     if (k.opts.fade) { // rocce: attorno alla distanza di cambio si disegnano entrambi i modelli e lo shader li sfuma
-      if (farLevel === 2) { for (const key of k.opts.far) for (const ch of cellChunks(W.kinds[key], cellKey)) for (const e of ch.data[key]) if (e.s > 0.75) far.push(e); }
+      if (farLevel === 2) { for (const key of FR) for (const ch of cellChunks(W.kinds[key], cellKey)) for (const e of ch.data[key]) if (e.s > 0.75) far.push(e); }
       else for (const ch of chunks) for (const e of ch.data[k.key]) { // più è piccola, più da vicino passa al modello semplice; i sassolini lontani non si disegnano
-        const d = Math.hypot(e.m[12] - px, e.m[14] - pz), q = nd * 0.8 * Math.min(1.25, 0.22 + e.s * 0.55); if (d < q + 6) near.push(e); if (d > q - 6 && (e.s > 0.45 || d < 60)) far.push(e); }
+        const d = Math.hypot(e.m[12] - px, e.m[14] - pz), q = nd * 0.8 * Math.min(1.25, 0.22 + e.s * 0.55); if (d < q + 6) near.push(e); if (d > q - 6 && (e.s > 0.45 || d < 60) && !(on && d > RK(e))) far.push(e); }
+      // LOD: le rocce piccole passano al modello minimo già da vicino, unite in due sagome per famiglia
+      { const mini = []; if (on && farLevel !== 2) for (const key of FR) for (const ch of cellChunks(W.kinds[key], cellKey)) for (const e of ch.data[key]) { const d = Math.hypot(e.m[12] - px, e.m[14] - pz); if (d > RK(e) && (e.s > 0.45 || d < 60)) mini.push(e); } fillCell(k, cellKey + 'm', mini, 2); }
       fillCell(k, cellKey + 'n', near, 0); fillCell(k, cellKey, far, farLevel); return;
+    }
+    if (k.opts.far && on) { // alberi lontani: due sagome per specie invece di quattro, sei (meno chiamate alla scheda video)
+      if (farLevel === 2) { for (const key of k.opts.far) for (const ch of cellChunks(W.kinds[key], cellKey)) for (const e of ch.data[key]) far.push(e); fillCell(k, cellKey + 'n', near, 0); fillCell(k, cellKey, far, 2); return; }
     }
     for (const ch of chunks) for (const e of ch.data[k.key]) {
       const dx = e.m[12] - px, dz = e.m[14] - pz;
@@ -564,7 +584,7 @@
     return l;
   }
   W.rebuild = function () {
-    for (const dk of [...W.dirty]) { const i = dk.indexOf('|'), k = W.kinds[dk.slice(0, i)]; if (k && k.opts.sib) W.dirty.add(k.opts.sib + dk.slice(i)); }
+    for (const dk of [...W.dirty]) { const i = dk.indexOf('|'), k = W.kinds[dk.slice(0, i)]; if (k && k.opts.sib) W.dirty.add(k.opts.sib + dk.slice(i)); if (k && k.opts.sib1) W.dirty.add(k.opts.sib1 + dk.slice(i)); }
     for (const dk of W.dirty) {
       const [key, cellKey] = dk.split('|');
       const k = W.kinds[key]; if (!k) continue;
@@ -594,14 +614,14 @@
     const lx = Math.round(px / 16), lz = Math.round(pz / 16);
     if (lx !== W._lodX || lz !== W._lodZ) {
       W._lodX = lx; W._lodZ = lz;
-      for (const k of Object.values(W.kinds)) if (k.hasLod || k.split) for (const [ck, c] of k.cells) if (!ck.endsWith('n') && c.lod !== wantLod(k, ck)) { W.dirty.add(k.key + '|' + ck); if (k.opts.far) for (const o of k.opts.far) W.dirty.add(o + '|' + ck); }
+      for (const k of Object.values(W.kinds)) if ((k.hasLod || k.split) && !k.opts.nd) for (const [ck, c] of k.cells) if (!/[nm]$/.test(ck) && c.lod !== wantLod(k, ck)) { W.dirty.add(k.key + '|' + ck); if (k.opts.far) for (const o of k.opts.far) W.dirty.add(o + '|' + ck); }
     }
     // gli oggetti "split" vicini si riassegnano ogni pochi metri
     if (W.NEAR_D === undefined) W.quality();
     const sx = Math.round(px / 5), sz = Math.round(pz / 5);
     if (sx !== W._spX || sz !== W._spZ) {
       W._spX = sx; W._spZ = sz;
-      for (const k of Object.values(W.kinds)) if (k.split) for (const ck of k.cells.keys()) { const base = ck.replace('n', ''); if (ck.endsWith('n') || cellDist(base) < (k.opts.nearOnly || W.NEAR_D) + 12) W.dirty.add(k.key + '|' + base); }
+      for (const k of Object.values(W.kinds)) if (k.split) for (const ck of k.cells.keys()) { const base = ck.replace(/[nm]$/, ''); if (ck.endsWith('n') || cellDist(base) < (k.opts.nd && G.LOD.on() ? Math.min(k.opts.nearOnly || 1e9, k.opts.nd[1] * G.LOD.k * 1.3) : k.opts.nearOnly || W.NEAR_D * (k.opts.fade && G.LOD.on() ? 2.6 : 1)) + 12) W.dirty.add(k.key + '|' + base); }
       for (const ch of W.chunks.values()) { const d = Math.hypot(Math.max(ch.cx * G.CHUNK - px, 0, px - (ch.cx + 1) * G.CHUNK), Math.max(ch.cz * G.CHUNK - pz, 0, pz - (ch.cz + 1) * G.CHUNK)); if (d < 100) for (const key in ch.data) { const k = W.kinds[key]; if (k && k.opts.nearOnly && d < k.opts.nearOnly + 8) W.markDirty(key, ch.cx, ch.cz); } }
     }
     if (pcx !== W.pcx || pcz !== W.pcz) {
@@ -609,7 +629,7 @@
       for (const ch of W.chunks.values()) for (const key in ch.data) if (W.kinds[key] && W.kinds[key].near && Math.max(Math.abs(ch.cx - pcx), Math.abs(ch.cz - pcz)) <= W.kinds[key].near + 2) W.markDirty(key, ch.cx, ch.cz);
     }
     // terreno lontano con meno triangoli
-    if (lx !== W._teX || lz !== W._teZ || W._teN !== W.chunks.size) { W._teX = lx; W._teZ = lz; W._teN = W.chunks.size; for (const ch of W.chunks.values()) { const w = terrainIndex(ch.N, chDist(ch, px, pz) > W.LOD_DIST * 0.62 ? 1 : 0); if (ch.mesh.geometry.index !== w) ch.mesh.geometry.setIndex(w); } }
+    if (lx !== W._teX || lz !== W._teZ || W._teN !== W.chunks.size) { W._teX = lx; W._teZ = lz; W._teN = W.chunks.size; for (const ch of W.chunks.values()) { const w = terrainIndex(ch.N, terrLod(chDist(ch, px, pz))); if (ch.mesh.geometry.index !== w) ch.mesh.geometry.setIndex(w); } }
     // scarica i lontani
     for (const ch of [...W.chunks.values()]) if (Math.max(Math.abs(ch.cx - pcx), Math.abs(ch.cz - pcz)) > R + 1) W.unload(ch);
     // genera i mancanti più vicini

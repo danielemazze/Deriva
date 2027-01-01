@@ -199,6 +199,7 @@
       const c = sun.shadow.camera; c.left = -half; c.right = half; c.top = half; c.bottom = -half; c.near = 1; c.far = 400; c.updateProjectionMatrix(); sun.shadow.radius = 399 * 0.034 / (half * 2);
     }
     if (k === 'view' && G.World.settings) { G.World.settings.view = S.view; if (G.World.quality) { G.World.quality(); G.World._lodX = null; G.World._spX = null; } }
+    if (k === 'lod') G.LOD.refresh();
     if (k === 'volume' && G.Audio) G.Audio.setVolume(S.volume);
     if (k === 'fx' && G.World.settings) G.World.settings.fx = S.fx;
     if (k === 'fullscreen' && window.deriva) window.deriva.setFullscreen(!!S.fullscreen);
@@ -446,7 +447,7 @@
     if (G.Climate) G.Climate.init();
     G.Player.init(camera);
     sky = G.createSky(); scene.add(sky);
-    water = G.createWater(S.waterSeg); waterScene.add(water);
+    water = G.createWater(S.waterSeg); waterScene.add(water); G.LOD.sea(water, S.waterSeg);
     water.material.uniforms.tNormal.value = G.TEX.waterNormalT;
     G.Luce.prepare();
     post = G.createPost(); G._post = post; G._water = water; G._waterScene = waterScene;
@@ -623,6 +624,7 @@
     wu.uSSR.value = G.hiQ() && G.settings.godrays !== false ? 1 : 0;
     if (wu.uSSR.value) wu.uVP.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     const snap = 6; wu.uOffset.value.set(Math.round(camera.position.x / snap) * snap, Math.round(camera.position.z / snap) * snap);
+    G.LOD.seaCull(camera, wu.uOffset.value);
     // rtB parte dalla scena intera: sopra ci vanno mare, fiumi, cascate e particelle
     post.copy.uniforms.t.value = rtA.texture; post.quad.material = post.copy; renderer.setRenderTarget(rtB); renderer.render(post.scene, post.cam);
     renderer.autoClear = false;

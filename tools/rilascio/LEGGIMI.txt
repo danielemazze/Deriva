@@ -35,6 +35,13 @@ montagne con la neve. Il nome del bioma è accanto all'orologio.
 Nota: i biomi cambiano la forma del mondo, quindi un mondo creato con la
 versione precedente avrà isole diverse da come le ricordavi.
 
+NOVITÀ DELLA 1.28.2 «Più leggero»
+- Dettaglio a distanza (LOD): quello che è lontano si disegna con meno
+  triangoli. Vale per prato, fiori, alberi, cespugli, rocce, terreno,
+  mare, coralli e animali. In tutto circa la metà dei triangoli.
+- Si spegne da Impostazioni, Grafica. Lì accanto c'è «Confronta gli FPS»
+  (oppure /confronto in chat): misura il gioco senza e con il LOD.
+
 NOVITÀ DELLA 1.28.1 «Foglie e schegge»
 - Col vento dagli alberi si staccano foglie secche: scendono a zig zag,
   le raffiche le portano via, si posano a terra e spariscono.

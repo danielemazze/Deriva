@@ -1,7 +1,7 @@
 {
   "name": "deriva",
   "productName": "Deriva",
-  "version": "1.28.1",
+  "version": "1.28.2",
   "description": "Sopravvivenza ed esplorazione marina in prima persona",
   "main": "electron/main.js",
   "author": "Deriva",

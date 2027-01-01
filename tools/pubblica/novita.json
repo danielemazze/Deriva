@@ -1,19 +1,17 @@
 {
- "v": "1.28.1",
- "name": "Foglie e schegge",
+ "v": "1.28.2",
+ "name": "Più leggero",
  "exe": "1.21.1",
- "date": "31 dicembre 2026",
- "sum": "Foglie secche nel vento, schegge a ogni colpo e sfocatura di movimento.",
+ "date": "1 gennaio 2027",
+ "sum": "Dettaglio a distanza: circa metà dei triangoli, con la stessa immagine.",
  "items": [
-  "Col vento dagli alberi si staccano foglie secche: scendono a zig zag o girando su se stesse, le raffiche le portano via, si posano a terra e spariscono. Più vento c’è, più ne cadono.",
-  "L’ascia fa saltare trucioli, corteccia e segatura dal lato colpito del tronco.",
-  "Il piccone stacca frammenti del colore della roccia o del minerale, con polvere; quello di ferro fa anche scintille.",
-  "All’ultimo colpo la roccia va in pezzi e l’albero perde una manciata di schegge.",
-  "Sfocatura di movimento (motion blur) quando giri la visuale o dai un colpo: si spegne e si regola da Impostazioni, Grafica. Nei preset più leggeri non c’è."
+  "Dettaglio a distanza (LOD): quello che è lontano si disegna con meno triangoli. Vicino a te non cambia niente.",
+  "Prato e fiori hanno più livelli di dettaglio; rocce, ciuffi, felci, bacche, sassolini, tronchi e coralli ne hanno tre, scelti in base a distanza e grandezza.",
+  "Alberi lontani raggruppati, terreno con un terzo livello per le montagne, mare calcolato solo dove lo guardi, animali lontani senza i particolari che non si vedrebbero.",
+  "Si può spegnere da Impostazioni, Grafica. Il pulsante «Confronta gli FPS» misura il gioco senza e con il LOD sul tuo computer."
  ],
- "hero": "foto/hero_1.28.1.jpg",
+ "hero": "foto/hero_1.28.2.jpg",
  "foto": [
-  "foto/schegge_1281.jpg",
-  "foto/mosso_1281.jpg"
+  "foto/lod_1282.jpg"
  ]
 }

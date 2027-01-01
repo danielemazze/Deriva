@@ -183,18 +183,28 @@
     g.setIndex(idx); g._maxInstanceCount = 1e9; g.instanceCount = 0; return g;
   }
 
+  // da molto lontano: gambo di un triangolo e corolla a stella di due (6 punte, come i 6 petali)
+  function starGeo() {
+    const pos = [-1, 0, 0, 1, 0, 0, 0, 1, 0], pet = [-1, -1, -1], idx = [0, 1, 2]; for (const o of [0, 1]) { const b = pos.length / 3; for (let k = 0; k < 3; k++) { pos.push(0, 1.05, 0); pet.push(o + k * 2); } idx.push(b, b + 1, b + 2); }
+    const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length), 3)); g.setAttribute('aPet', new THREE.Float32BufferAttribute(pet, 1));
+    g.setIndex(idx); g._maxInstanceCount = 1e9; g.instanceCount = 0; return g;
+  }
+
   /* ---------------- anelli di dettaglio ---------------- */
   // k = quota di fili che si vede ancora a quella distanza (deve seguire "dens" nello shader: 1.12 * (5 / r)^1.2)
   const RINGS = [{ r: 8, k: 1, seg: 4 }, { r: 16, k: 0.64, seg: 3 }, { r: 32, k: 0.28, seg: 2 }, { r: 52, k: 0.122, seg: 1 }, { r: 1e9, k: 0.068, seg: 1 }];
-  let rings = null, flow = null, flowF = null;
+  // con il LOD: più anelli, quindi meno fili che poi non si vedono, e fili più semplici prima
+  const RINGS2 = [{ r: 2.5, k: 1, seg: 4 }, { r: 5.5, k: 1, seg: 3 }, { r: 8, k: 0.94, seg: 3 }, { r: 11, k: 0.64, seg: 2 }, { r: 15, k: 0.437, seg: 2 }, { r: 21, k: 0.302, seg: 2 }, { r: 32, k: 0.202, seg: 1 }, { r: 46, k: 0.122, seg: 1 }, { r: 1e9, k: 0.079, seg: 1 }];
+  let rings = null, flow = null, flowF = null, flowS = null;
   function mkRing(geo, flower) {
     const data = new Float32Array(MAXT * 4), tex = new THREE.DataTexture(data, 32, MAXT / 32, THREE.RGBAFormat, THREE.FloatType); tex.needsUpdate = true;
     const mat = bladeMat(flower); mat.userData = { tTile: { value: tex }, uN: { value: 1 } };
     const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.castShadow = false; mesh.renderOrder = -1; mesh.visible = false; mesh.matrixAutoUpdate = false;
     G.scene.add(mesh); return { mesh, mat, data, tex, n: 0 };
   }
-  PR.init = function () { if (rings) return; rings = RINGS.map((q) => mkRing(bladeGeo(q.seg), false)); flow = mkRing(flowerGeo(), true); flowF = mkRing(flowerGeo(true), true); PR.ready = true; };
-  PR.meshes = () => (rings ? rings.concat(flow, flowF).map((r) => r.mesh) : []);
+  PR.init = function () { if (rings) return; rings = RINGS2.map((q) => mkRing(bladeGeo(q.seg), false)); flow = mkRing(flowerGeo(), true); flowF = mkRing(flowerGeo(true), true); flowS = mkRing(starGeo(), true); PR.ready = true; };
+  const OLD = () => [rings[0], rings[1], rings[3], rings[6], rings[7]]; // senza LOD: i cinque anelli di prima (4, 3, 2, 1, 1 tratti)
+  PR.meshes = () => (rings ? rings.concat(flow, flowF, flowS).map((r) => r.mesh) : []);
 
   /* ---------------- mappa del prato (4×4 blocchi attorno al giocatore) ---------------- */
   let map = null, mN = 0, side = 0, slots = new Map(), tmax = new Map(), ver = 0;
@@ -269,7 +279,7 @@ const q4 = (v, m) => Math.round(G.clamp(v, 0, 1) * m);
     const S = G.settings, dens = S.grass * (G.dyn && G.dyn.grassK || 1);
     if (!PR.ready) return;
     const on = dens > 0;
-    for (const r of rings) r.mesh.visible = false; flow.mesh.visible = flowF.mesh.visible = false;
+    for (const r of rings) r.mesh.visible = false; flow.mesh.visible = flowF.mesh.visible = flowS.mesh.visible = false;
     U.uGM.value.w = on ? Math.min(1, dens * 1.5) : 0;
     if (!on) return;
     const N = G.World.res();
@@ -291,18 +301,18 @@ const q4 = (v, m) => Math.round(G.clamp(v, 0, 1) * m);
     { const p = U.uPush.value; for (const v of p) v.w = 0; if (P && !P.boat && !P.fly && G.started) p[0].set(P.pos.x, P.pos.y, P.pos.z, P.crouch ? 1.25 : 0.95); let k = 1; if (G.Entities && G.Entities.list) for (const a of G.Entities.list) { if (k > 3) break; const st = a.st; if (!st || st.x === undefined || Math.abs(st.x - cam.position.x) > 16 || Math.abs(st.z - cam.position.z) > 16) continue; p[k++].set(st.x, G.World.groundAt(st.x, st.z), st.z, 0.8); } }
     cam.updateMatrixWorld(); _pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); _fr.setFromProjectionMatrix(_pm);
     const NB = Math.max(200, Math.round(TILE * TILE * 185 * Math.min(1.5, dens))), T = Math.ceil(dist / TILE), tx = Math.floor(cam.position.x / TILE), tz = Math.floor(cam.position.z / TILE);
-    for (const r of rings) r.n = 0; flow.n = flowF.n = 0;
+    for (const r of rings) r.n = 0; flow.n = flowF.n = flowS.n = 0; const lod = G.LOD.on(), RG = lod ? RINGS2 : RINGS, rs = lod ? rings : OLD();
     for (let j = -T; j <= T; j++) for (let i = -T; i <= T; i++) {
       const m = tmax.get((tx + i) + ',' + (tz + j)); if (!m || m[0] <= 0.01) continue;
       const cx = (tx + i + 0.5) * TILE, cz = (tz + j + 0.5) * TILE, d = Math.hypot(cx - cam.position.x, m[1] - cam.position.y, cz - cam.position.z) - TILE * 0.71;
       if (d > dist) continue;
       _sp.center.set(cx, m[1], cz); if (!_fr.intersectsSphere(_sp)) continue;
-      let q = 0; while (d > RINGS[q].r) q++;
-      const r = rings[q]; if (r.n < MAXT) { r.data[r.n * 4] = tx + i; r.data[r.n * 4 + 1] = tz + j; r.data[r.n * 4 + 3] = RINGS[q].k; r.n++; }
-      const f = d < 11 ? flow : flowF; if (d < dist * 0.58 && f.n < MAXT) { f.data[f.n * 4] = tx + i; f.data[f.n * 4 + 1] = tz + j; f.data[f.n * 4 + 3] = 0.02; f.n++; }
+      let q = 0; while (d > RG[q].r) q++;
+      const r = rs[q]; if (r.n < MAXT) { r.data[r.n * 4] = tx + i; r.data[r.n * 4 + 1] = tz + j; r.data[r.n * 4 + 3] = RG[q].k; r.n++; }
+      const f = d < (lod ? 8 : 11) ? flow : lod && d > 13 ? flowS : flowF; if (d < dist * 0.58 && f.n < MAXT) { f.data[f.n * 4] = tx + i; f.data[f.n * 4 + 1] = tz + j; f.data[f.n * 4 + 3] = 0.02; f.n++; }
     }
     PR.count = 0;
     const put = (r, n) => { r.mesh.visible = r.n > 0; if (!r.n) return; r.tex.needsUpdate = true; r.mat.userData.uN.value = n; r.mesh.geometry.instanceCount = r.n * n; PR.count += r.n * n; };
-    rings.forEach((r, q) => put(r, Math.round(NB * RINGS[q].k))); { const nf = Math.max(20, Math.round(TILE * TILE * 6 * Math.min(1.3, dens))); put(flow, nf); put(flowF, nf); }
+    rs.forEach((r, q) => put(r, Math.round(NB * RG[q].k))); { const nf = Math.max(20, Math.round(TILE * TILE * 6 * Math.min(1.3, dens))); put(flow, nf); put(flowF, nf); put(flowS, nf); }
   };
 })();

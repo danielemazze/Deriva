@@ -86,8 +86,8 @@
 
   /* ---------------- ciuffi: quattro modelli copiati migliaia di volte ---------------- */
   // 0 ciuffo verde, 1 graminacea con pennacchi, 2 carice larga (rive e giungla), 3 ciuffo rigido (quota, deserto, freddo)
-  function tuft(v) {
-    const rnd = G.mulberry32(8800 + v), po = [], no = [], co = [], ix = [], n = [26, 30, 20, 34][v], HH = [0.62, 0.95, 0.85, 0.42][v], WW = [0.011, 0.008, 0.021, 0.006][v], ln = [0.42, 0.34, 0.55, 0.36][v], SG = 4;
+  function tuft(v, sg) {
+    const rnd = G.mulberry32(8800 + v), po = [], no = [], co = [], ix = [], n = [26, 30, 20, 34][v], HH = [0.62, 0.95, 0.85, 0.42][v], WW = [0.011, 0.008, 0.021, 0.006][v], ln = [0.42, 0.34, 0.55, 0.36][v], SG = sg || 4;
     const blade = (x, z, a, h, l, w, k0, k1, plume) => { const dx = Math.cos(a), dz = Math.sin(a), sx = -dz, sz = dx, b = po.length / 3; for (let s = 0; s <= SG; s++) { const t = s / SG, r = l * h * t * t, y = h * t * (1 - 0.30 * l * t), q = w * (plume ? (t < 0.62 ? 0.35 : 2.6 * Math.sin((t - 0.6) / 0.4 * 3.0) + 0.3) : 1 - Math.pow(t, 1.7) * 0.96), k = k0 + (k1 - k0) * Math.pow(t, 0.8); for (const e of [-1, 1]) { po.push(x + dx * r + sx * q * e, y - 0.03, z + dz * r + sz * q * e); const L = Math.hypot(dx * 0.35 + sx * e * 0.4, 0.9, dz * 0.35 + sz * e * 0.4); no.push((dx * 0.35 + sx * e * 0.4) / L, 0.9 / L, (dz * 0.35 + sz * e * 0.4) / L); if (plume && t > 0.6) co.push(3.2 * k, 2.6 * k, 2.4 * k); else co.push(k, k, k); } } for (let s = 0; s < SG; s++) { const o = b + s * 2; ix.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); } };
     for (let i = 0; i < n; i++) { const a = i / n * 6.283 * 2.4 + rnd(), d = 0.02 + rnd() * 0.09, k = 0.8 + rnd() * 0.45; blade(Math.cos(a) * d, Math.sin(a) * d, a, HH * (0.55 + rnd() * 0.55), ln * (0.5 + rnd() * 1.1), WW * (0.8 + rnd() * 0.5), 0.10 * k, 1.12 * k); }
     if (v === 1) for (let i = 0; i < 7; i++) { const a = rnd() * 6.283; blade(Math.cos(a) * 0.04, Math.sin(a) * 0.04, a, HH * (1.15 + rnd() * 0.45), 0.16 + rnd() * 0.16, 0.0085, 0.5, 0.75 + rnd() * 0.3, true); }
@@ -96,7 +96,7 @@
   AL.initSmall = function (addKind) {
     const std = (r) => new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: r });
     const mt = AL.leafMat(G.patch(std(0.62), { wind: { amp: 0.16, freq: 1.5, mode: 'tip', flutter: 0.012 }, key: 'ciuffo' })), mn = AL.leafMat(G.patch(std(0.38), { wind: { amp: 0.012, freq: 0.7, mode: 'anchor' }, key: 'ninfea' }));
-    for (let v = 0; v < 4; v++) addKind('ciuffo' + v, [{ geo: tuft(v), mat: mt }], { near: 2, colors: true }); for (let v = 0; v < 4; v++) addKind('ninfea' + v, [{ geo: G.Laghi.lily(60 + v), mat: mn }], { near: 2, colors: true });
+    for (let v = 0; v < 4; v++) { const g = tuft(v); addKind('ciuffo' + v, [{ geo: g, lod: tuft(v, 2), lod2: G.LOD.thin(tuft(v, 1), 3, 2.1), mat: mt }], { near: 2, colors: true, split: true, nd: [11, 30] }); } for (let v = 0; v < 4; v++) addKind('ninfea' + v, [{ geo: G.Laghi.lily(60 + v), mat: mn }], { near: 2, colors: true });
   };
   // ciuffi e ninfee di un blocco
   AL.small = function (ch, add, clr, riv) {
