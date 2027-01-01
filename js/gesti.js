@@ -48,7 +48,7 @@
   GE.ferma = () => { GE.t = -1; GE.fn = null; GE.ora = null; GE.calcio = 0; };
   const X = new V(), Y = new V(), Z = new V(), M = new THREE.Matrix4(); let cur = null;
   GE.update = function (P, dt) {
-    const it = P.held(), id = it ? it.id : null, a = GE.di(id); G.Mani.init(P);
+    const it = P.held(), id = it ? it.id : null, a = GE.di(id);
     if (GE.fn && (GE.id !== id || G.UI.open || P.health <= 0)) GE.ferma(); // ha cambiato attrezzo a metà: il colpo non parte
     GE.calcio *= Math.exp(-14 * dt); if (!a) { if (cur) { cur = null; GE.ferma(); P.vmItem.position.set(0, 0, 0); P.vmItem.quaternion.identity(); } G.Mani.via(); return false; }
     const nuovo = cur !== a; if (nuovo) GE.sin = 0;
@@ -61,7 +61,8 @@
     P.vmItem.position.set(k[0] * f + Math.sin(P.bob) * 0.012, k[1] * Math.sqrt(f) + Math.abs(Math.cos(P.bob)) * 0.015 + Math.sin(G.clock * 1.7) * 0.003, k[2]); P.vmItem.quaternion.setFromRotationMatrix(M.makeBasis(X, Y, Z)); if (ca) P.vmItem.rotateZ(ca);
     P.vm.position.set(0, 0, 0); P.vmHolder.position.set(0, 0, 0); P.vmHolder.rotation.set(0, 0, 0);
     // la sinistra arriva sul manico quando si carica e lo lascia dopo il colpo
-    const su = GE.t >= 0 && GE.t < a.colpo + 0.26 ? 1 : 0; GE.sin = G.clamp((GE.sin || 0) + (su ? 1 : -1) * dt * (su ? 9 : 4.5), 0, 1); if (MN.g) MN.g.position.set(0, 0, 0);
+    const su = GE.t >= 0 && GE.t < a.colpo + 0.26 && !P.equip[0] ? 1 : 0; // con torcia, lanterna o scudo a sinistra si colpisce con la destra sola
+    GE.sin = G.clamp((GE.sin || 0) + (su ? 1 : -1) * dt * (su ? 9 : 4.5), 0, 1); if (MN.g) MN.g.position.set(0, 0, 0);
     MN.tieni(P.vmItem.position, P.vmItem.quaternion, k[9], sm(GE.sin), a.una, f, GE.t < 0 && (nuovo || !MN.rest)); return true;
   };
   // l'attrezzo ha toccato qualcosa di duro: piccolo contraccolpo della visuale e vibrazione (la mira non si sposta)

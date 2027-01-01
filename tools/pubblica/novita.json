@@ -1,17 +1,17 @@
 {
- "v": "1.29",
- "name": "Colpi veri",
+ "v": "1.29.1",
+ "name": "Le tue mani",
  "exe": "1.21.1",
  "date": "1 gennaio 2027",
- "sum": "Gesti nuovi per gli attrezzi, tacche vere negli alberi, crepe che seguono la roccia.",
+ "sum": "Le mani in prima persona con ascia, piccone, zappa e coltello.",
  "items": [
-  "Ascia, piccone, zappa e coltello hanno gesti nuovi: l’attrezzo parte da destra, si carica, affonda e torna. L’ascia colpisce di fianco.",
-  "L’ascia toglie un pezzo vero di tronco: la tacca si allarga a ogni colpo e dentro si vede il legno chiaro. All’ultimo l’albero si spezza lì e resta il ceppo per qualche secondo.",
-  "Trucioli, corteccia, foglie, schegge e scintille saltano nel momento in cui l’attrezzo tocca, insieme al danno e al suono.",
-  "Le crepe seguono la forma vera della roccia, con le scaglie saltate via attorno al colpo."
+  "In prima persona ora si vedono le mani: vere, con dita, unghie e vene, la corda al polso e la manica arrotolata del naufrago.",
+  "La destra tiene salda l’attrezzo con il polso dritto e scorre verso la testa quando carichi il colpo. La sinistra sale sul manico di ascia, piccone e zappa, poi lo lascia.",
+  "Con torcia, lanterna o scudo nella mano sinistra si colpisce con la destra sola.",
+  "Per ora le mani si vedono con ascia, piccone, zappa e coltello. Con spade, lancia, arco e gli altri oggetti arriveranno più avanti."
  ],
- "hero": "foto/hero_1.29.jpg",
+ "hero": "foto/hero_1.29.1.jpg",
  "foto": [
-  "foto/tacca_129.jpg"
+  "foto/mani_1291.jpg"
  ]
 }

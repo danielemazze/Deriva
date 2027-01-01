@@ -433,6 +433,7 @@
     G.initWorldGen(1337); G.state = { removed: new Set() };
     // il tema di Deriva parte già durante il caricamento (nell'app non serve un clic)
     if (G.Audio) { if (window.deriva) G.Audio.start(S.volume); G.Audio.preloadMenu('assets/audio/'); }
+    G.Mani.scarica();
     $('loadText').textContent = 'Dipingo le texture…';
     await G.TEX.buildAll(S.texSize, (p, k) => { $('loadBar').style.transform = `scaleX(${p * 0.75})`; });
     $('loadText').textContent = 'Carico le texture fotografiche…';
@@ -450,7 +451,7 @@
     G.Entities.initFish(); G.Entities.initBirds(); G.FX.init();
     G.Build.init(scene); G.Boats.init(); G.Structures.init();
     if (G.Climate) G.Climate.init();
-    G.Player.init(camera);
+    G.Player.init(camera); await G.Mani.init(G.Player);
     sky = G.createSky(); scene.add(sky);
     water = G.createWater(S.waterSeg); waterScene.add(water); G.LOD.sea(water, S.waterSeg);
     water.material.uniforms.tNormal.value = G.TEX.waterNormalT;

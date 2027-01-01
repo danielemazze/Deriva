@@ -82,12 +82,12 @@ G.PRESETS = {
   alta: { label: 'Alta', pixel: 0.85, shadows: 2048, godrays: true, view: 5, grass: 1.0, texSize: 1024, waterSeg: 280, fx: true, ao: true },
   ultra: { label: 'Ultra', pixel: 0.8, shadows: 3072, godrays: true, view: 6, grass: 1.4, texSize: 1024, waterSeg: 340, fx: true, ao: true },
 };
-G.VERSION = '1.29';
+G.VERSION = '1.29.1';
 // novità mostrate nella pagina principale (cambiano a ogni aggiornamento)
-G.NEWS = { v: '1.29', t: 'Colpi veri', d: '1 gennaio 2027', items: [
-  ['mano', 'Gesti nuovi per ascia, piccone, zappa e coltello: il colpo si carica, affonda e torna'],
-  ['scintilla', 'L’ascia apre una tacca vera nel tronco, che si allarga finché l’albero si spezza lì'],
-  ['piccone', 'Le crepe seguono la forma della roccia, e i pezzetti volano quando l’attrezzo tocca'],
+G.NEWS = { v: '1.29.1', t: 'Le tue mani', d: '1 gennaio 2027', items: [
+  ['mano', 'Ora vedi le tue mani con ascia, piccone, zappa e coltello'],
+  ['piccone', 'La sinistra sale sul manico quando carichi il colpo, poi lo lascia'],
+  ['torcia', 'Con torcia, lanterna o scudo a sinistra colpisci con la destra sola'],
 ] };
 /* versione web (anche per telefono): stesso gioco, pubblicato su GitHub Pages */
 G.WEB_URL = 'danielemazze.github.io/Deriva';

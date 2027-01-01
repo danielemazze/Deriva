@@ -58,7 +58,19 @@ def punta(a, r, w, c1, c2):
     P = lambda an, d: '%.1f,%.1f' % (100 + d * sin(k(an)), 100 - d * cos(k(an)))
     return '<polygon points="100,100 %s %s" fill="%s"/><polygon points="100,100 %s %s" fill="%s"/>' % (P(a - 45, w), P(a, r), c1, P(a, r), P(a + 45, w), c2)
 rosa = '<svg class="rosa" viewBox="-10 -10 220 220"><g fill="none" stroke="#c9a35a"><circle cx="100" cy="100" r="96" stroke-width="1.6"/><circle cx="100" cy="100" r="88" stroke-width=".8"/><circle cx="100" cy="100" r="42" stroke-width=".8"/></g>' + ''.join(punta(a, 66, 9, '#8d713f', '#6d5830') for a in (45, 135, 225, 315)) + ''.join(punta(a, 88, 14, '#d9b66e', '#a8853f') for a in (0, 90, 180, 270)) + ''.join('<text x="%d" y="%d" text-anchor="middle" font-size="12" fill="#ecd9a8" font-family="Caladea">%s</text>' % t for t in ((100, 1, 'N'), (201, 104, 'E'), (100, 208, 'S'), (-1, 104, 'O'))) + '</svg>'
-righe = ''.join('<div class="r"><b>%s</b><p><em>%s</em> %s</p><i>%s</i></div>' % (v, E(t), E(s), d) for v, t, d, s in T)
+# nell'elenco ogni versione sta su una riga: titolo e riassunto fino a circa 100 caratteri. I riassunti più lunghi hanno qui la forma corta (le pagine delle versioni tengono quella intera)
+CORTI = {
+    '1.27.1': 'Il vento cambia da solo e con lui le onde. Alberi e villaggi stanno fermi.',
+    '1.27': 'Ogni tanto arriva una vera tempesta, e dopo le spiagge hanno qualcosa di nuovo.',
+    '1.26': 'La grafica Ultra pesa molto meno, quasi senza differenze a vedersi.',
+    '1.25': 'Montagne vere, laghi a specchio e una vegetazione diversa in ogni bioma.',
+    '1.24': 'Rocce fotorealistiche diverse in ogni zona e cascate con pareti di roccia.',
+    '1.22': 'Gli abitanti salgono sulla tua nave; castelli e villaggi si smontano a blocchi.',
+    '1.21': 'Cassero e cabine sulle grandi navi, il cannone da terra e la terza persona.',
+    '1.20': 'Si cavalca, si scassina, si suona; texture fotografiche e modalità Shaders.',
+    '1.19': 'Ai cannoni del galeone, rubare senza farsi vedere e otto abilità.',
+}
+righe = ''.join('<div class="r"><b>%s</b><p><em>%s</em> %s</p><i>%s</i></div>' % (v, E(t), E(CORTI.get(v, s)), d) for v, t, d, s in T)
 css = '''@page{size:A4;margin:0}*{box-sizing:border-box;margin:0}body{font-family:Inter;color:#1c1a16;-webkit-print-color-adjust:exact}
 .pg{width:210mm;height:297mm;position:relative;overflow:hidden;page-break-after:always}.pg:last-child{page-break-after:auto}
 .cop{background:#081926;color:#dfe8ec}.cop .f{position:absolute;inset:0 0 auto 0;height:158mm;background-size:cover;background-position:center}.cop .f:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,25,38,.12) 45%,#081926)}
@@ -67,7 +79,7 @@ css = '''@page{size:A4;margin:0}*{box-sizing:border-box;margin:0}body{font-famil
 .cop .b{position:absolute;left:19mm;right:19mm;bottom:18mm;border-top:1px solid #6d5830;padding-top:4mm;display:flex;justify-content:space-between;font-size:11px}
 .c{background:radial-gradient(circle at 50% 20%,#f7efdc,#efe4c8 75%,#e9dcbd);padding:17mm 18mm}.c:before{content:"";position:absolute;inset:8mm;border:1px solid #cdb98a}
 .k{font-size:10px;letter-spacing:2px;color:#8a5a14}h3.g{font:700 34px Caladea;color:#1d3446;margin:1mm 0 3mm}.in{font-size:11.5px;line-height:1.55;margin-bottom:4mm}
-.r{display:flex;gap:4mm;border-bottom:1px dotted #b9a067;padding:0.85px 0;align-items:baseline}.r b{font:700 14px Caladea;color:#8a5a14;width:19mm;flex:none}.r p{flex:1;font-size:9.6px;line-height:1.35;color:#5a4a2c}.r em{font-style:normal;font-weight:600;font-size:11px;color:#1c1a16;margin-right:4px}.r i{font-style:normal;font-size:9.6px;color:#5a4a2c;white-space:nowrap}
+.r{display:flex;gap:4mm;border-bottom:1px dotted #b9a067;padding:1.6px 0;align-items:baseline}.r b{font:700 14px Caladea;color:#8a5a14;width:19mm;flex:none}.r p{flex:1;font-size:9.6px;line-height:1.35;color:#5a4a2c}.r em{font-style:normal;font-weight:600;font-size:11px;color:#1c1a16;margin-right:4px}.r i{font-style:normal;font-size:9.6px;color:#5a4a2c;white-space:nowrap}
 .h{display:flex;align-items:flex-end;gap:6mm;border-bottom:2px solid #1d3446;padding-bottom:3mm;margin-bottom:5mm}.h b{font:700 44px/1 Caladea;color:#8a5a14}.h div{flex:1}.h h4{font:700 23px Caladea;color:#1d3446}.h small{font-size:11px;color:#5a4a2c;line-height:1.5}.h i{font-style:normal;font-size:10px;letter-spacing:1.5px;color:#8a5a14;text-transform:uppercase}
 li{list-style:none;font-size:12.3px;line-height:1.5;padding-left:5mm;position:relative;margin-bottom:2.4mm}li:before{content:"";position:absolute;left:0;top:6px;width:7px;height:7px;background:#c9a35a;transform:rotate(45deg)}
 .im{display:grid;grid-template-columns:1fr 1fr;gap:4mm;margin-top:5mm}.im img{width:100%;border:4px solid #fffaf0;border-radius:4px;box-shadow:0 1px 5px rgba(60,40,10,.35);aspect-ratio:16/9;object-fit:cover}'''

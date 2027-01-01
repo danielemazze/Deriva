@@ -35,6 +35,12 @@ montagne con la neve. Il nome del bioma è accanto all'orologio.
 Nota: i biomi cambiano la forma del mondo, quindi un mondo creato con la
 versione precedente avrà isole diverse da come le ricordavi.
 
+NOVITÀ DELLA 1.29.1 «Le tue mani»
+- In prima persona si vedono le mani con ascia, piccone, zappa e coltello.
+- La sinistra sale sul manico quando carichi il colpo. Con torcia, lanterna
+  o scudo nella sinistra si colpisce con la destra sola.
+- Con gli altri oggetti le mani arriveranno più avanti.
+
 NOVITÀ DELLA 1.29 «Colpi veri»
 - Gesti nuovi per ascia, piccone, zappa e coltello. Danno, schegge e suono
   arrivano quando l'attrezzo tocca.
