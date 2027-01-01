@@ -10,6 +10,7 @@
 (function () {
   const G = globalThis.G, PV = (G.Prova = {});
   const med = (a) => { a = a.slice().sort((x, y) => x - y); return a.length ? a[a.length >> 1] : 0; }, next = (t) => new Promise((r) => setTimeout(r, t || 0));
+  const TIT = () => `Prova delle prestazioni · Deriva ${G.VERSION}${window.deriva ? ' per Windows' : ' nel browser'}`;
   const NOMI = { ombre: 'ombre', scene: 'scena', water: 'acqua', luce: 'luce', post: 'colore', fxaa: 'bordi', mosso: 'movimento', fsr: 'nitidezza' };
   // cronometro della scheda video: un tempo per ogni passo
   function crono() {
@@ -51,18 +52,18 @@
     const d = (v, n) => v.toFixed(n === undefined ? 1 : n).replace('.', ','), S = G.settings, lab = (G.PRESETS[S.preset] || { label: 'personalizzata' }).label, f = (k) => Math.round(1000 / r.ms[k]), g = (k) => `${d(Math.max(0, r.ms.ora - r.ms[k]))} ms`;
     const L = [`Adesso: ${f('ora')} FPS (${d(r.ms.ora)} ms) · metodo di prima: ${f('prima')} FPS (${d(r.ms.prima)} ms) · ${r.ms.prima >= r.ms.ora ? '+' : '−'}${Math.abs(Math.round((r.ms.prima / r.ms.ora - 1) * 100))}%`, `Processore: ${d(r.cpu)} ms`];
     if (r.gpu) { const t = Object.values(r.gpu).reduce((a, b) => a + b, 0); L[1] += ` · scheda video: ${d(t)} ms`; L.push('Scheda video: ' + Object.entries(r.gpu).filter((e) => e[1] >= 0.05).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${NOMI[k] || k} ${d(v)}`).join(', ')); } else L[1] += ' · tempi della scheda video non disponibili';
-    L.push(`Quanto si risparmia: metà dei pixel ${g('pixel')}, senza piante e rocce ${g('piante')}, senza prato ${g('prato')}, senza terreno ${g('terreno')}, senza animali ${g('vivi')}`, `${d(r.tri / 1e6, 2)} milioni di triangoli · ${Math.round(r.calls)} disegni · qualità ${lab}, ${r.w}×${r.h}, ${G.gpuName || 'scheda sconosciuta'} · versione ${G.VERSION}`);
+    L.push(`Quanto si risparmia: metà dei pixel ${g('pixel')}, senza piante e rocce ${g('piante')}, senza prato ${g('prato')}, senza terreno ${g('terreno')}, senza animali ${g('vivi')}`, `${d(r.tri / 1e6, 2)} milioni di triangoli · ${Math.round(r.calls)} disegni · qualità ${lab}, ${r.w}×${r.h}, ${G.gpuName || 'scheda sconosciuta'}`);
     return L;
   };
   PV.test = async function () {
     if (G.LOD.busy || !G.started) return; G.UI.hideMenu(); const was = G.pauseLoop; G.pauseLoop = true; let el = document.getElementById('lodres'); if (el) el.remove();
-    el = document.createElement('div'); el.id = 'lodres'; el.style.cssText = 'position:fixed;left:50%;top:12%;transform:translateX(-50%);z-index:80;box-sizing:border-box;width:min(92vw,520px);max-height:76vh;overflow:auto;padding:18px 22px;border-radius:14px;background:rgba(10,20,24,.92);color:#f2ead8;font:500 16px/1.5 Signika,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.5)'; el.textContent = 'Prova in corso, circa 20 secondi: non muoverti. Alcune cose spariscono per un momento, è normale.'; document.body.appendChild(el);
+    el = document.createElement('div'); el.id = 'lodres'; el.style.cssText = 'position:fixed;left:50%;top:12%;transform:translateX(-50%);z-index:80;box-sizing:border-box;width:min(92vw,520px);max-height:76vh;overflow:auto;padding:18px 22px;border-radius:14px;background:rgba(10,20,24,.92);color:#f2ead8;font:500 16px/1.5 Signika,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.5)'; el.textContent = 'Deriva ' + G.VERSION + ' · prova in corso, circa 20 secondi: non muoverti. Alcune cose spariscono per un momento, è normale.'; document.body.appendChild(el);
     await next(120); let r = null; try { r = await PV.run(); } catch (e) { console.error(e); } G.pauseLoop = was;
     if (!r) { el.remove(); G.UI.toast('La prova non è riuscita: riprova da un altro punto', 'warn'); return; }
-    const righe = PV.righe(r); el.innerHTML = '<b style="font-size:19px">Prova delle prestazioni</b>'; for (const t of righe) { const p = document.createElement('div'); p.style.marginTop = '7px'; p.textContent = t; el.appendChild(p); }
+    const righe = PV.righe(r); el.innerHTML = `<b style="font-size:19px">${TIT()}</b>`; for (const t of righe) { const p = document.createElement('div'); p.style.marginTop = '7px'; p.textContent = t; el.appendChild(p); }
     const note = document.createElement('small'); note.style.cssText = 'display:block;margin:10px 0 12px;opacity:.75'; note.textContent = 'FPS possibili del computer, senza il limite dello schermo: nel gioco il contatore può fermarsi a 60.'; el.appendChild(note);
     const b = (t, f) => { const x = document.createElement('button'); x.textContent = t; x.style.cssText = 'margin-right:10px;padding:8px 16px;border:0;border-radius:9px;background:#3da3a1;color:#08181a;font:600 15px Signika,sans-serif;cursor:pointer'; x.onclick = f; el.appendChild(x); return x; };
-    const c = b('Copia', () => { navigator.clipboard.writeText('Prova delle prestazioni\n' + righe.join('\n')).then(() => (c.textContent = 'Copiato')).catch(() => {}); }); b('Chiudi', () => { el.remove(); if (G.requestLock && !G.isTouch) G.requestLock(); }); if (document.exitPointerLock) document.exitPointerLock();
+    const c = b('Copia', () => { navigator.clipboard.writeText(TIT() + '\n' + righe.join('\n')).then(() => (c.textContent = 'Copiato')).catch(() => {}); }); b('Chiudi', () => { el.remove(); if (G.requestLock && !G.isTouch) G.requestLock(); }); if (document.exitPointerLock) document.exitPointerLock();
     return r;
   };
 })();
