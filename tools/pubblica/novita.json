@@ -1,17 +1,17 @@
 {
- "v": "1.28.4",
- "name": "Branco leggero",
+ "v": "1.29",
+ "name": "Colpi veri",
  "exe": "1.21.1",
  "date": "1 gennaio 2027",
- "sum": "Animali, abitanti e prato arrivano alla scheda video in un solo invio.",
+ "sum": "Gesti nuovi per gli attrezzi, tacche vere negli alberi, crepe che seguono la roccia.",
  "items": [
-  "Prima ogni animale e ogni abitante mandava da solo i suoi movimenti alla scheda video, decine di volte per fotogramma. Ora partono tutti insieme, e lo stesso vale per il prato.",
-  "Alberi, rocce, terreno, animali e persone fuori dall’inquadratura non si disegnano più: circa un terzo dei disegni in meno.",
-  "Dopo «Aggiorna adesso» parte subito la versione nuova: prima bisognava chiudere il gioco e riaprirlo.",
-  "La prova delle prestazioni mostra la versione nel titolo, divide il lavoro del processore tra gioco e disegno e ricorda il risultato della versione precedente."
+  "Ascia, piccone, zappa e coltello hanno gesti nuovi: l’attrezzo parte da destra, si carica, affonda e torna. L’ascia colpisce di fianco.",
+  "L’ascia toglie un pezzo vero di tronco: la tacca si allarga a ogni colpo e dentro si vede il legno chiaro. All’ultimo l’albero si spezza lì e resta il ceppo per qualche secondo.",
+  "Trucioli, corteccia, foglie, schegge e scintille saltano nel momento in cui l’attrezzo tocca, insieme al danno e al suono.",
+  "Le crepe seguono la forma vera della roccia, con le scaglie saltate via attorno al colpo."
  ],
- "hero": "foto/hero_1.28.4.jpg",
+ "hero": "foto/hero_1.29.jpg",
  "foto": [
-  "foto/branco_1284.jpg"
+  "foto/tacca_129.jpg"
  ]
 }

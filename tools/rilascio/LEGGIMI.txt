@@ -35,6 +35,13 @@ montagne con la neve. Il nome del bioma è accanto all'orologio.
 Nota: i biomi cambiano la forma del mondo, quindi un mondo creato con la
 versione precedente avrà isole diverse da come le ricordavi.
 
+NOVITÀ DELLA 1.29 «Colpi veri»
+- Gesti nuovi per ascia, piccone, zappa e coltello. Danno, schegge e suono
+  arrivano quando l'attrezzo tocca.
+- L'ascia apre una tacca vera nel tronco, che si allarga finché l'albero si
+  spezza lì.
+- Le crepe seguono la forma della roccia.
+
 NOVITÀ DELLA 1.28.4 «Branco leggero»
 - Animali, abitanti e prato arrivano alla scheda video in un solo invio, e
   quello che è fuori dall'inquadratura non si disegna più.
