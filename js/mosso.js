@@ -11,7 +11,7 @@
    Si spegne da Impostazioni, Grafica. Non c'è nei preset leggeri.
    ========================================================== */
 (function () {
-  const G = globalThis.G, M4 = THREE.Matrix4, V3 = THREE.Vector3, NP = 4;
+  const G = globalThis.G, M4 = THREE.Matrix4, V3 = THREE.Vector3, NP = 6;
   const MO = (G.Mosso = { on: false, extra: [], px: 0 });
   const arr = (f) => Array.from({ length: NP }, f);
   const u = {

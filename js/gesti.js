@@ -8,7 +8,7 @@
    ========================================================== */
 (function () {
   const G = globalThis.G, GE = (G.Gesti = { t: -1, calcio: 0 }), V = THREE.Vector3, Q = THREE.Quaternion;
-  const sm = (t) => t * t * (3 - 2 * t);
+  const MN = G.Mani, sm = (t) => t * t * (3 - 2 * t);
   // chiavi: [tempo, ...valori, curva] (s dolce, a accelera, d frena)
   function K(keys, t, from) {
     const val = (k) => k.slice(1, -1); if (t <= 0) return from || val(keys[0]);
@@ -31,6 +31,9 @@
     coltello: { colpo: 0.15, cd: 0.42, calcio: [0, 0.4], k: [
       e(0, 0.33, -0.21, -0.46, -0.32, 0.35, -0.08, 's'), e(0.085, 0.34, -0.14, -0.38, -0.55, -0.65, -0.55, 's'), e(0.15, 0.03, -0.17, -0.52, -1.15, 0.55, 0.75, 'a'), e(0.20, -0.08, -0.20, -0.46, -1.05, 1.05, 0.95, 'd'), e(0.55, 0.33, -0.21, -0.46, -0.32, 0.35, -0.08, 's')] },
   };
+  // dove sta la mano destra sul manico (scorre verso la testa quando si carica); diventa il decimo valore di ogni chiave
+  const MANO = { ascia: [[0, 0.20], [0.14, 0.29], [0.23, 0.17], [0.47, 0.18], [0.88, 0.20]], piccone: [[0, 0.20], [0.15, 0.32], [0.25, 0.15], [0.90, 0.20]], zappa: [[0, 0.22], [0.16, 0.34], [0.26, 0.18], [0.95, 0.22]], coltello: [[0, 0], [1, 0]] };
+  for (const n in A) for (const k of A[n].k) { const m = MANO[n]; let i = 0; while (i < m.length - 2 && k[0] > m[i + 1][0]) i++; k.splice(10, 0, m[i][1] + (m[i + 1][1] - m[i][1]) * G.clamp((k[0] - m[i][0]) / (m[i + 1][0] - m[i][0]), 0, 1)); A[n].una = n === 'coltello'; }
   GE.di = (id) => (id && /^(ascia|piccone|zappa|coltello)(_|$)/.test(id) && A[id.split('_')[0]]) || null;
   // l'attrezzo girato come lo tiene la mano
   GE.mesh = function (id) {
@@ -45,9 +48,10 @@
   GE.ferma = () => { GE.t = -1; GE.fn = null; GE.ora = null; GE.calcio = 0; };
   const X = new V(), Y = new V(), Z = new V(), M = new THREE.Matrix4(); let cur = null;
   GE.update = function (P, dt) {
-    const it = P.held(), id = it ? it.id : null, a = GE.di(id);
+    const it = P.held(), id = it ? it.id : null, a = GE.di(id); G.Mani.init(P);
     if (GE.fn && (GE.id !== id || G.UI.open || P.health <= 0)) GE.ferma(); // ha cambiato attrezzo a metà: il colpo non parte
-    GE.calcio *= Math.exp(-14 * dt); if (!a) { if (cur) { cur = null; GE.ferma(); P.vmItem.position.set(0, 0, 0); P.vmItem.quaternion.identity(); } return false; }
+    GE.calcio *= Math.exp(-14 * dt); if (!a) { if (cur) { cur = null; GE.ferma(); P.vmItem.position.set(0, 0, 0); P.vmItem.quaternion.identity(); } G.Mani.via(); return false; }
+    const nuovo = cur !== a; if (nuovo) GE.sin = 0;
     if (cur !== a) { cur = a; GE.ora = null; GE.t = -1; GE.fn = null; }
     if (GE.t >= 0) { GE.t += dt * GE.vel; if (GE.fn && GE.t >= a.colpo) { const f = GE.fn; GE.fn = null; f(); } if (GE.t > a.k[a.k.length - 1][0]) GE.t = -1; }
     const k = (GE.ora = GE.t < 0 ? a.k[0].slice(1, -1) : K(a.k, GE.t, GE.da));
@@ -55,7 +59,10 @@
     // campo visivo largo: la presa si sposta verso il bordo, così resta a destra
     const f = Math.pow(Math.tan(P.cam.fov * Math.PI / 360) / 0.57735, 0.75), ca = P._ferroVibra > 0 ? Math.sin(P._ferroVibra * 95) * 0.5 * P._ferroVibra : 0; if (P._ferroVibra > 0) P._ferroVibra -= dt;
     P.vmItem.position.set(k[0] * f + Math.sin(P.bob) * 0.012, k[1] * Math.sqrt(f) + Math.abs(Math.cos(P.bob)) * 0.015 + Math.sin(G.clock * 1.7) * 0.003, k[2]); P.vmItem.quaternion.setFromRotationMatrix(M.makeBasis(X, Y, Z)); if (ca) P.vmItem.rotateZ(ca);
-    P.vm.position.set(0, 0, 0); P.vmHolder.position.set(0, 0, 0); P.vmHolder.rotation.set(0, 0, 0); return true;
+    P.vm.position.set(0, 0, 0); P.vmHolder.position.set(0, 0, 0); P.vmHolder.rotation.set(0, 0, 0);
+    // la sinistra arriva sul manico quando si carica e lo lascia dopo il colpo
+    const su = GE.t >= 0 && GE.t < a.colpo + 0.26 ? 1 : 0; GE.sin = G.clamp((GE.sin || 0) + (su ? 1 : -1) * dt * (su ? 9 : 4.5), 0, 1); if (MN.g) MN.g.position.set(0, 0, 0);
+    MN.tieni(P.vmItem.position, P.vmItem.quaternion, k[9], sm(GE.sin), a.una, f, GE.t < 0 && (nuovo || !MN.rest)); return true;
   };
   // l'attrezzo ha toccato qualcosa di duro: piccolo contraccolpo della visuale e vibrazione (la mira non si sposta)
   GE.tocca = function (P, f) { if (!GE.a) return; GE.calcio = f || 1; P._ferroVibra = 0.2; };

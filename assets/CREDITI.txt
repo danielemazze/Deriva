@@ -11,3 +11,5 @@ licenza CC0 1.0. Ottenuti dalla composizione "coastalCliff.glb" di Babylon.js As
 (github.com/BabylonJS/Assets, CC BY 4.0), poi semplificati con meshoptimizer (MIT).
 
 Personaggi e animazioni: Mixamo (Adobe), scaricati dall'autore del gioco e usati secondo le condizioni di Mixamo.
+
+Mani in prima persona: modello "generic-hand" di WebXR Input Profiles (immersive-web), licenza MIT (assets/models/mani/LICENZA.md)
