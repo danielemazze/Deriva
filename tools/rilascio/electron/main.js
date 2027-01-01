@@ -78,6 +78,7 @@ ipcMain.handle('upd-apply', async (ev) => {
     for (const f of todo) {
       const r = await net.fetch(SITE + f[0].split('/').map(encodeURIComponent).join('/') + '?v=' + f[2]); if (!r.ok) throw new Error(f[0] + ': ' + r.status);
       const buf = Buffer.from(await r.arrayBuffer()), out = path.join(tmp, f[0]);
+      if (crypto.createHash('sha1').update(buf).digest('hex') !== f[2]) throw new Error(f[0] + ': il sito si sta ancora aggiornando, riprova tra qualche minuto');
       fs.mkdirSync(path.dirname(out), { recursive: true }); fs.writeFileSync(out, buf);
       done += f[1]; ev.sender.send('upd-progress', { done, total, file: f[0] });
     }
@@ -86,7 +87,7 @@ ipcMain.handle('upd-apply', async (ev) => {
     return { ok: true, v: rm.v, n: todo.length };
   } catch (e) { return { ok: false, err: String(e) }; }
 });
-ipcMain.handle('upd-restart', () => { if (win) win.reload(); return true; });
+ipcMain.handle('upd-restart', () => { if (win) win.webContents.reloadIgnoringCache(); return true; });
 
 let win = null;
 let server = null;

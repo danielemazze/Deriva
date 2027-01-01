@@ -16,6 +16,9 @@ news = json.loads(subprocess.check_output(['node', '-e', "globalThis.window=glob
 json.dump({'v': V, 'name': N['name'], 'exe': N['exe'], 'items': news['n']}, open('version.json', 'w'))
 json.dump(news['r'], open('roadmap.json', 'w'), indent=1, ensure_ascii=False)
 
+# ogni versione carica i suoi file js con un indirizzo nuovo: altrimenti dopo «Aggiorna adesso» (e nel browser) restano in memoria quelli vecchi
+ih = open('index.html').read(); open('index.html', 'w').write(re.sub(r'(<script src="js/[^"?]+)(\?v=[^"]*)?"', r'\1?v=%s"' % V, ih))
+
 # manifest: tutti i file del gioco (il pulsante "Controlla aggiornamento" scarica solo quelli cambiati)
 fuori = {'manifest.json', 'version.json', 'README.md', '.nojekyll'}; F = []
 for d, dn, fn in os.walk('.'):
