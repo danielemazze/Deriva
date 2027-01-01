@@ -82,12 +82,12 @@ G.PRESETS = {
   alta: { label: 'Alta', pixel: 0.85, shadows: 2048, godrays: true, view: 5, grass: 1.0, texSize: 1024, waterSeg: 280, fx: true, ao: true },
   ultra: { label: 'Ultra', pixel: 0.8, shadows: 3072, godrays: true, view: 6, grass: 1.4, texSize: 1024, waterSeg: 340, fx: true, ao: true },
 };
-G.VERSION = '1.28.3';
+G.VERSION = '1.28.4';
 // novità mostrate nella pagina principale (cambiano a ogni aggiornamento)
-G.NEWS = { v: '1.28.3', t: 'Ombre leggere', d: '1 gennaio 2027', items: [
-  ['sole', 'Ombre preparate un pezzo per volta: molto meno lavoro, stessa immagine'],
-  ['corsa', 'Circa metà del lavoro per il processore: animali, foglie, scavi e laghi'],
-  ['occhio', 'Nuova prova delle prestazioni: dice che cosa pesa di più sul tuo PC'],
+G.NEWS = { v: '1.28.4', t: 'Branco leggero', d: '1 gennaio 2027', items: [
+  ['corsa', 'Animali e abitanti costano molto meno: un solo invio alla scheda video'],
+  ['occhio', 'Quello che è dietro di te non si disegna più: un terzo dei disegni in meno'],
+  ['sole', 'Dopo «Aggiorna adesso» parte subito la versione nuova'],
 ] };
 /* versione web (anche per telefono): stesso gioco, pubblicato su GitHub Pages */
 G.WEB_URL = 'danielemazze.github.io/Deriva';

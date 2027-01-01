@@ -611,7 +611,7 @@
     if (G.MAT && G.MAT.uDual) G.MAT.uDual.value = G.lowQ() ? 0 : 1;
     if (fixedDt === undefined) dynRes(dt);
     // ombre: la mappa si rifà un pezzo per fotogramma (js/ombre.js); la matrice resta quella della mappa, quindi non tremano
-    frameN++; renderer.shadowMap.needsUpdate = true;
+    frameN++; G.inFrame = frameN; renderer.shadowMap.needsUpdate = true;
     // 1) scena opaca → rtA (colore + profondità)
     renderer.setRenderTarget(rtA); renderer.setClearColor(0x000000, 1); renderer.clear();
     renderer.setOpaqueSort(G.settings.ordine === false ? null : G.LOD.sort(camera, sky)); renderer.render(scene, camera); mark('scene');
@@ -686,6 +686,7 @@
         post.rcas.uniforms.t.value = rtE.texture; post.quad.material = post.rcas; renderer.setRenderTarget(null); renderer.render(post.scene, post.cam); mark('fsr');
       }
     }
+    G.inFrame = 0;
     if (TPV) { camera.position.copy(eyeP); camera.rotation.copy(eyeR); camera.updateMatrixWorld(); }
     // F2: istantanea dell'immagine appena disegnata (il buffer è ancora valido in questo momento)
     if (G.shotReq) { G.shotReq = false; try { G.saveShot(renderer.domElement.toDataURL('image/png')); } catch (e) { G.UI.toast('Istantanea non riuscita', 'warn'); } }

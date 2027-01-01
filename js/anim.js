@@ -31,7 +31,7 @@
       // della mucca sulla pecora) finirebbe sul modello intero e lo farebbe girare al contrario
       const has = new Set(); sc.traverse((o) => { if (o.name) has.add(o.name); });
       for (const [k, c] of Object.entries(lend)) if (!clips[k]) clips[k] = new THREE.AnimationClip(k, c.duration, c.tracks.filter((t) => t.name.endsWith('.quaternion') && has.has(t.name.slice(0, -11))));
-      sc.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; if (o.material) { o.material.roughness = 0.85; o.material.metalness = 0; o.material.flatShading = true; o.material.needsUpdate = true; } } });
+      sc.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = !!o.isSkinnedMesh; if (o.material) { o.material.roughness = 0.85; o.material.metalness = 0; o.material.flatShading = true; o.material.needsUpdate = true; } } });
       A.models[sp] = { scene: sc, clips, scale: d.len / Math.max(size.z, size.x), minY: box.min.y, height: size.y };
     }
     A.ready = true;

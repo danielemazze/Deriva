@@ -46,7 +46,7 @@
     const rt = (n) => new THREE.WebGLRenderTarget(n, n, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     const place = (l, from) => { l.position.copy(from.position); l.target.position.copy(from.target.position); l.updateMatrixWorld(); l.target.updateMatrixWorld(); };
     const noop = () => {};
-    function draw(l, list, clear, cam) { sc0.children = list; const c = R.clear; if (!clear) R.clear = noop; sm.needsUpdate = true; try { full([l], sc0, cam); } finally { R.clear = c; } }
+    function draw(l, list, clear, cam) { sc0.children = list; for (const o of list) if (o.isSkinnedMesh) o.skeleton.update(); const c = R.clear; if (!clear) R.clear = noop; sm.needsUpdate = true; try { full([l], sc0, cam); } finally { R.clear = c; } }
     function setup(n) {
       for (const l of [B, F, C]) { if (l.shadow.map && l !== C) l.shadow.map.dispose(); l.shadow.mapSize.set(n, n); const a = l.shadow.camera, b = sun.shadow.camera; a.left = b.left; a.right = b.right; a.top = b.top; a.bottom = b.bottom; a.near = b.near; a.far = b.far; a.updateProjectionMatrix(); l.shadow.map = l === C && sun.shadow.map ? sun.shadow.map : rt(n); }
       sun.shadow.map = C.shadow.map; size = n; ok = false; step = 0;

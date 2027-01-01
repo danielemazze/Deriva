@@ -79,7 +79,7 @@
     for (let i = 0; i < L.length; i++) { const p = L[i], u = p.t / p.life, s = p.s0 + (p.s1 - p.s0) * (p.k ? u : Math.sqrt(u)); let a = p.a * (p.k === 0 ? Math.min(1, u * 7) * (1 - u) * (1 - u * 0.3) : p.k >= 3 ? Math.min(1, u * 6, (1 - u) * 6) : 1 - u * u);
       let rot = p.rot, st = 1; if (p.st) { st = 1 + Math.min(4, Math.abs(p.vy) * 0.9); rot = 0; }
       aP.setXYZW(i, p.x, p.y, p.z, s); aC.setXYZW(i, p.c[0], p.c[1], p.c[2], a); aX.setXYZW(i, rot, p.k, st, p.sd); }
-    mesh.geometry.instanceCount = L.length; aP.needsUpdate = aC.needsUpdate = aX.needsUpdate = true;
+    mesh.geometry.instanceCount = L.length; if (L.length) for (const a of [aP, aC, aX]) { a.updateRange.count = L.length * a.itemSize; a.needsUpdate = true; }
   };
   PT.render = function (Rn, cam, S, rtA, rtB, fog) {
     if (!mesh || !PT.list.length) return; const u = mat.uniforms;

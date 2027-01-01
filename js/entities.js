@@ -437,7 +437,7 @@
         if (i < 500) _m4.toArray(im.instanceMatrix.array, i * 16);
       }
     }
-    E.fishMeshes.forEach((im, k) => { im.count = Math.min(500, counts[k]); im.instanceMatrix.needsUpdate = true; });
+    E.fishMeshes.forEach((im, k) => { im.count = Math.min(500, counts[k]); G.inviaCopie(im); });
   }
 
   /* ---------------- GABBIANI ---------------- */
@@ -544,7 +544,7 @@
       _mm.toArray(arr, i * 16); carr[i * 3] = p.c[0]; carr[i * 3 + 1] = p.c[1]; carr[i * 3 + 2] = p.c[2];
       i++;
     }
-    FX.mesh.count = i; FX.mesh.instanceMatrix.needsUpdate = true; FX.mesh.instanceColor.needsUpdate = true;
+    FX.mesh.count = i; G.inviaCopie(FX.mesh);
 
     G.Foglie.update(dt, player, t); // foglie secche dagli alberi, col vento (js/foglie.js)
 
@@ -556,6 +556,6 @@
       if (b.life <= 0 || b.p.y > G.waveHeight(b.p.x, b.p.z, t)) { FX.bubbles.splice(k, 1); continue; }
       _mm.compose(b.p, _qq.identity(), _ss.set(b.s, b.s, b.s)); _mm.toArray(ba, i * 16); i++;
     }
-    FX.bubbleMesh.count = i; FX.bubbleMesh.instanceMatrix.needsUpdate = true;
+    FX.bubbleMesh.count = i; G.inviaCopie(FX.bubbleMesh);
   };
 })();

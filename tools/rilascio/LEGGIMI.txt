@@ -35,6 +35,12 @@ montagne con la neve. Il nome del bioma è accanto all'orologio.
 Nota: i biomi cambiano la forma del mondo, quindi un mondo creato con la
 versione precedente avrà isole diverse da come le ricordavi.
 
+NOVITÀ DELLA 1.28.4 «Branco leggero»
+- Animali, abitanti e prato arrivano alla scheda video in un solo invio, e
+  quello che è fuori dall'inquadratura non si disegna più.
+- Dopo «Aggiorna adesso» parte subito la versione nuova.
+- La prova delle prestazioni mostra la versione nel titolo.
+
 NOVITÀ DELLA 1.28.3 «Ombre leggere»
 - Ombre, animali, foglie e riflessi dei laghi costano molto meno, con la
   stessa immagine.

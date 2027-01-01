@@ -58,16 +58,16 @@
     const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.62, metalness: 0 });
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U, { uTime: G.shared.uTime, uWind: G.shared.uWind, uDry: G.shared.uDry, uWet: G.shared.uWet, uCSh: G.shared.uCSh }, G.Ombre.U);
-      sh.uniforms.tTile = m.userData.tTile; sh.uniforms.uN = m.userData.uN;
+      sh.uniforms.tTile = m.userData.tTile; sh.uniforms.uN = m.userData.uN; sh.uniforms.uTo = m.userData.uTo;
       sh.vertexShader = `
-        uniform highp sampler2D tGM, tTile; uniform vec4 uGM; uniform float uGDist, uTime, uWind, uDry; uniform int uN; uniform vec2 uWindDir; uniform vec4 uPush[4]; uniform vec3 uGCam;
+        uniform highp sampler2D tGM, tTile; uniform vec4 uGM; uniform float uGDist, uTime, uWind, uDry; uniform int uN, uTo; uniform vec2 uWindDir; uniform vec4 uPush[4]; uniform vec3 uGCam;
         varying vec3 vRoot; varying vec3 vTip; varying float vT; varying vec3 vWP; varying float vFl;
         ${flower ? 'attribute float aPet;' : ''}
         ${G.GLSL_GRASS}
         uvec3 pcg3(uvec3 v){ v = v * 1664525u + 1013904223u; v.x += v.y*v.z; v.y += v.z*v.x; v.z += v.x*v.y; v ^= v >> 16u; v.x += v.y*v.z; v.y += v.z*v.x; v.z += v.x*v.y; return v; }
         ` + sh.vertexShader.replace('#include <beginnormal_vertex>', `
           int gT = gl_InstanceID / uN, gB = gl_InstanceID - gT * uN;
-          vec4 tl = texelFetch(tTile, ivec2(gT % 32, gT / 32), 0);
+          vec4 tl = texelFetch(tTile, ivec2((gT + uTo) % 32, (gT + uTo) / 32), 0);
           uvec3 rh = pcg3(uvec3(uint(int(tl.x) + 100000), uint(int(tl.y) + 100000), uint(gB${flower ? ' + 70001' : ''})));
           vec3 r1 = vec3(rh) / 4294967295.0; vec3 r2 = vec3(pcg3(rh)) / 4294967295.0;
           vec2 p0 = (tl.xy + r1.xy) * ${TILE.toFixed(1)};
@@ -196,9 +196,11 @@
   // con il LOD: più anelli, quindi meno fili che poi non si vedono, e fili più semplici prima
   const RINGS2 = [{ r: 2.5, k: 1, seg: 4 }, { r: 5.5, k: 1, seg: 3 }, { r: 8, k: 0.94, seg: 3 }, { r: 11, k: 0.64, seg: 2 }, { r: 15, k: 0.437, seg: 2 }, { r: 21, k: 0.302, seg: 2 }, { r: 32, k: 0.202, seg: 1 }, { r: 46, k: 0.122, seg: 1 }, { r: 1e9, k: 0.079, seg: 1 }];
   let rings = null, flow = null, flowF = null, flowS = null;
+  // elenco delle mattonelle di tutti gli anelli in una texture sola: un invio per fotogramma invece di dodici
+  const RT = { n: 0, data: new Float32Array(MAXT * 12 * 4), tex: null }; RT.tex = new THREE.DataTexture(RT.data, 32, MAXT * 12 / 32, THREE.RGBAFormat, THREE.FloatType); RT.tex.needsUpdate = true; const _pv = new Float32Array(17);
   function mkRing(geo, flower) {
-    const data = new Float32Array(MAXT * 4), tex = new THREE.DataTexture(data, 32, MAXT / 32, THREE.RGBAFormat, THREE.FloatType); tex.needsUpdate = true;
-    const mat = bladeMat(flower); mat.userData = { tTile: { value: tex }, uN: { value: 1 } };
+    const q = RT.n++, data = RT.data.subarray(q * MAXT * 4, (q + 1) * MAXT * 4), tex = RT.tex;
+    const mat = bladeMat(flower); mat.userData = { tTile: { value: tex }, uN: { value: 1 }, uTo: { value: q * MAXT } };
     const mesh = new THREE.Mesh(geo, mat); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.castShadow = false; mesh.renderOrder = -1; mesh.visible = false; mesh.matrixAutoUpdate = false;
     G.scene.add(mesh); return { mesh, mat, data, tex, n: 0 };
   }
@@ -311,8 +313,8 @@ const q4 = (v, m) => Math.round(G.clamp(v, 0, 1) * m);
       const r = rs[q]; if (r.n < MAXT) { r.data[r.n * 4] = tx + i; r.data[r.n * 4 + 1] = tz + j; r.data[r.n * 4 + 3] = RG[q].k; r.n++; }
       const f = d < (lod ? 8 : 11) ? flow : lod && d > 13 ? flowS : flowF; if (d < dist * 0.58 && f.n < MAXT) { f.data[f.n * 4] = tx + i; f.data[f.n * 4 + 1] = tz + j; f.data[f.n * 4 + 3] = 0.02; f.n++; }
     }
-    PR.count = 0;
-    const put = (r, n) => { r.mesh.visible = r.n > 0; if (!r.n) return; r.tex.needsUpdate = true; r.mat.userData.uN.value = n; r.mesh.geometry.instanceCount = r.n * n; PR.count += r.n * n; };
+    PR.count = 0; { const e = _pm.elements; let c = _pv[16] !== ver % 1e6; for (let i = 0; i < 16; i++) { const v = Math.fround(e[i]); if (v !== _pv[i]) { _pv[i] = v; c = true; } } if (c || lod !== RT.lod || dens !== RT.dens) { _pv[16] = ver % 1e6; RT.lod = lod; RT.dens = dens; RT.tex.needsUpdate = true; } }
+    const put = (r, n) => { r.mesh.visible = r.n > 0; if (!r.n) return; r.mat.userData.uN.value = n; r.mesh.geometry.instanceCount = r.n * n; PR.count += r.n * n; };
     rs.forEach((r, q) => put(r, Math.round(NB * RG[q].k))); { const nf = Math.max(20, Math.round(TILE * TILE * 6 * Math.min(1.3, dens))); put(flow, nf); put(flowF, nf); put(flowS, nf); }
   };
 })();

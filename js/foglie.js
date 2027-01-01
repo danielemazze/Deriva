@@ -69,7 +69,7 @@
       }
       const m = M2[o.f], j = n[o.f]++; const s = o.s * fade * 1.25 * (1 + G.clamp((o.p.distanceTo(cam) - 7) / 12, 0, 1.1)); /* da lontano un po' più grandi, altrimenti non si vedono */ _m.compose(o.p, o.q, _s.set(s, s, s)); m.setMatrixAt(j, _m); m.instanceColor.setXYZ(j, o.c[0], o.c[1], o.c[2]);
     }
-    M2.forEach((m, k) => { m.count = n[k]; if (n[k]) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } });
+    M2.forEach((m, k) => { m.count = n[k]; G.inviaCopie(m); });
   };
   FO.clear = () => { FO.list.length = 0; near = []; };
 })();

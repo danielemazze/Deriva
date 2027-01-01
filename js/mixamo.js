@@ -24,7 +24,7 @@
       await Promise.all(KINDS.map(async (k) => {
         try {
           const g = await L.loadAsync(base + k + '.glb'), s = g.scene;
-          s.traverse((o) => { if (o.isBone) o.name = o.name.replace(/^mixamorig\d*/, 'mixamorig'); if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; if (o.material && o.material.map) o.material.map.anisotropy = 4; } });
+          s.traverse((o) => { if (o.isBone) o.name = o.name.replace(/^mixamorig\d*/, 'mixamorig'); if (o.isMesh) { o.castShadow = true; o.frustumCulled = !!o.isSkinnedMesh; if (o.material && o.material.map) o.material.map.anisotropy = 4; } });
           const b = new THREE.Box3().setFromObject(s), h = b.max.y - b.min.y;
           MX.models[k] = { scene: s, scale: 1.78 / h, foot: -b.min.y };
         } catch (e) { console.warn('personaggio non caricato', k, e); }
@@ -53,7 +53,7 @@
   MX.build = function (k, look, opts) {
     const md = MX.models[k], rnd = G.mulberry32((look | 0) + 33);
     const obj = THREE.SkeletonUtils.clone(md.scene);
-    obj.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; } });
+    obj.traverse((o) => { if (o.isMesh) { o.frustumCulled = !!o.isSkinnedMesh; o.castShadow = true; } });
     const root = new THREE.Group(), body = new THREE.Group(); root.add(body); body.add(obj);
     const sc = md.scale * (0.96 + rnd() * 0.08) * (opts && opts.captain ? 1.05 : 1);
     obj.scale.multiplyScalar(sc); obj.position.y = md.foot * sc;

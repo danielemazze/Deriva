@@ -152,7 +152,7 @@
         g = new THREE.BufferGeometry();
         for (const name in src.attributes) g.setAttribute(name, src.attributes[name]);
         if (src.index) g.setIndex(src.index);
-        g.boundingSphere = new THREE.Sphere(center, span * 0.72 + 45);
+        g.boundingSphere = new THREE.Sphere(center.clone(), span * 0.72 + 45);
         g.boundingBox = new THREE.Box3().setFromCenterAndSize(center, new THREE.Vector3(span + 30, 120, span + 30));
         k.wraps.set(wk, g);
       }
@@ -511,7 +511,7 @@
     const t = yield* buildTerrain(cx, cz);
     const ch = { cx, cz, key: W.key(cx, cz), mesh: t.mesh, minH: t.minH, maxH: t.maxH, H: t.H, N: t.N, bio: t.bio, bio2: t.bio2, data: {}, resources: [], entities: [] };
     yield* populate(ch); yield;
-    W.terrainGroup.add(t.mesh);
+    t.mesh.userData.box = new THREE.Box3(new THREE.Vector3(cx * G.CHUNK, t.minH - 1, cz * G.CHUNK), new THREE.Vector3((cx + 1) * G.CHUNK, t.maxH + 1, (cz + 1) * G.CHUNK)); W.terrainGroup.add(t.mesh);
     if (G.Features) G.Features.chunk(ch);
     for (const k in ch.data) W.markDirty(k, cx, cz);
     W.chunks.set(ch.key, ch); W._teN = -1;
@@ -541,6 +541,11 @@
         if (im.instanceColor) im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(c.cap * 3), 3);
       }
     }
+    // sfera stretta attorno agli oggetti veri della cella: se sono dietro di te non si disegnano
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9, sm = 0; for (let i = 0; i < n; i++) { const m = list[i].m, s = Math.max(Math.hypot(m[0], m[1], m[2]), Math.hypot(m[4], m[5], m[6])); if (m[12] < x0) x0 = m[12]; if (m[12] > x1) x1 = m[12]; if (m[13] < y0) y0 = m[13]; if (m[13] > y1) y1 = m[13]; if (m[14] < z0) z0 = m[14]; if (m[14] > z1) z1 = m[14]; if (s > sm) sm = s; }
+    const rr = Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + sm * (k.raggio || (k.raggio = Math.max(...k.parts.flatMap((p) => [p.geo, p.lod, p.lodLow, p.lod2, p.sh]).filter(Boolean).map((g) => { if (!g.boundingSphere) g.computeBoundingSphere(); return g.boundingSphere.center.length() + g.boundingSphere.radius; })))) + 1;
+    for (const im of c.meshes) for (const g of [im.geometry, im.userData.shG]) if (g) { g.boundingSphere.center.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); g.boundingSphere.radius = rr; }
+    { const r = rr - Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2; for (const im of c.meshes) { const b = im.userData.box || (im.userData.box = new THREE.Box3()); b.min.set(x0 - r, y0 - r, z0 - r); b.max.set(x1 + r, y1 + r, z1 + r); } }
     for (const im of c.meshes) {
       const arr = im.instanceMatrix.array, carr = im.instanceColor ? im.instanceColor.array : null;
       for (let i = 0; i < n; i++) { const e = list[i]; arr.set(e.m, i * 16); if (carr) { const cc = e.c || [1, 1, 1]; carr[i * 3] = cc[0]; carr[i * 3 + 1] = cc[1]; carr[i * 3 + 2] = cc[2]; } }

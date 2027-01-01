@@ -66,7 +66,7 @@
       const s = o.s * Math.min(1, (o.life - o.t) * 3.5) * G.smooth(0.10, 0.45, o.p.distanceTo(cam)) * (o.k === 2 ? 1 : 1.5);
       _m.compose(o.p, o.q, _s.set(s, s, s)); m.setMatrixAt(j, _m); m.instanceColor.setXYZ(j, o.c[0], o.c[1], o.c[2]);
     }
-    P3.forEach((m, k) => { m.count = n[k]; if (n[k]) { m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } });
+    P3.forEach((m, k) => { m.count = n[k]; G.inviaCopie(m); });
   };
   SC.clear = () => { SC.list.length = 0; SC.coda.length = 0; };
 })();

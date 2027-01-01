@@ -23,7 +23,7 @@
       try {
         const g = await L.loadAsync(base + f + '.gltf');
         const sc = g.scene; sc.updateMatrixWorld(true);
-        sc.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; const m = o.material; if (m) { m.side = THREE.FrontSide; m.envMapIntensity = 0.6; } } });
+        sc.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = !!o.isSkinnedMesh; const m = o.material; if (m) { m.side = THREE.FrontSide; m.envMapIntensity = 0.6; } } });
         HU.models[k] = { scene: sc, female: f.startsWith('Female'), hood: f.includes('Ranger') };
       } catch (e) { console.warn('persona non caricata', f, e); }
     }));
@@ -135,7 +135,7 @@
       if (o.beard === 'piena') { const b = new THREE.SphereGeometry(0.03, 14, 10); b.scale(1.3, 0.9, 0.8); const [X, Y, Z] = deform(0, -0.85, 0.5, female); b.translate(X, Y - 0.006, Z - 0.012); hp.push(b); }
       if (hp.length) meshes.push(new THREE.Mesh(colorize(M.merge(hp), hairC), HU.matHair));
     }
-    for (const m of meshes) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; }
+    for (const m of meshes) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = !!m.isSkinnedMesh; }
     return meshes;
   }
   function mats() {

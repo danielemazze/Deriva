@@ -1,17 +1,17 @@
 {
- "v": "1.28.3",
- "name": "Ombre leggere",
+ "v": "1.28.4",
+ "name": "Branco leggero",
  "exe": "1.21.1",
  "date": "1 gennaio 2027",
- "sum": "Ombre, animali e riflessi costano molto meno, con la stessa immagine.",
+ "sum": "Animali, abitanti e prato arrivano alla scheda video in un solo invio.",
  "items": [
-  "Le ombre di alberi, rocce, terreno e case si preparano un pezzo per volta e poi si riusano: prima la mappa intera si rifaceva un fotogramma sì e uno no.",
-  "Il processore fa circa la metà del lavoro: gli animali fermi, lontani o alle tue spalle non rifanno i conti a ogni fotogramma, e lo stesso vale per foglie e scavi.",
-  "Quello che è coperto da altro non si colora due volte: terreno e cielo si disegnano per ultimi.",
-  "Nuova prova delle prestazioni in Impostazioni, Grafica: confronta gli FPS con quelli di prima e dice quanto pesa ogni cosa sul tuo computer."
+  "Prima ogni animale e ogni abitante mandava da solo i suoi movimenti alla scheda video, decine di volte per fotogramma. Ora partono tutti insieme, e lo stesso vale per il prato.",
+  "Alberi, rocce, terreno, animali e persone fuori dall’inquadratura non si disegnano più: circa un terzo dei disegni in meno.",
+  "Dopo «Aggiorna adesso» parte subito la versione nuova: prima bisognava chiudere il gioco e riaprirlo.",
+  "La prova delle prestazioni mostra la versione nel titolo, divide il lavoro del processore tra gioco e disegno e ricorda il risultato della versione precedente."
  ],
- "hero": "foto/hero_1.28.3.jpg",
+ "hero": "foto/hero_1.28.4.jpg",
  "foto": [
-  "foto/ombre_1283.jpg"
+  "foto/branco_1284.jpg"
  ]
 }
